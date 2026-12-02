@@ -35,7 +35,13 @@ export function registerMinimatchRegressions(consumerRequire, {legacy = false} =
   });
   test('globparts amplification stays bounded at optimizationLevel 2', () => {
     const source = `const assert=require('node:assert/strict'); const {Minimatch}=require(${JSON.stringify(consumerRequire.resolve('minimatch'))}); const pattern=Array(10).fill('**/../a/b').join('/')+'/leaf'; const m=new Minimatch('ordinary',{optimizationLevel:2,braceExpandMax:64}); assert.ok(m.firstPhasePreProcess([pattern.split('/')]).length<=64); new Minimatch(pattern,{optimizationLevel:2,braceExpandMax:64}).match('a/b/leaf'); new Minimatch(Array(12).fill('**/../c/d').join('/')+'/leaf',{optimizationLevel:2,braceExpandMax:128}).match('c/d/leaf');`;
-    execFileSync(process.execPath, ['-e', source], {timeout: 3000, stdio: 'pipe'});
+    try {
+      execFileSync(process.execPath, ['-e', source], {timeout: 3000, stdio: 'pipe'});
+    } catch (error) {
+      const rejectedWithinLimit = error.status === 1 && !error.signal &&
+        /^RangeError: optimizationLevel 2: too many patterns/m.test(error.stderr?.toString() ?? '');
+      if (!rejectedWithinLimit) throw error;
+    }
   });
   if (!legacy) return;
   test('legacy CommonJS and Babel default imports remain callable without __esModule confusion', () => {

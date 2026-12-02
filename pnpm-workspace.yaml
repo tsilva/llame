@@ -3,6 +3,8 @@ blockExoticSubdeps: true
 
 # Exact security-patch exception approved for the source-map-js advisory.
 minimumReleaseAgeExclude:
+  # Owner-approved exact security update on 2026-12-02.
+  - cross-spawn@7.1.0
   # Audited November 2026 Next.js security release. Remove after normal eligibility.
   - '@next/env@16.4.5'
   - '@next/eslint-plugin-next@16.4.5'
@@ -32,5 +34,5 @@ packageExtensions:
 
 # Preserve the existing ESLint APIs while using the fixed matcher.
 patchedDependencies:
-  minimatch@11.0.1: patches/minimatch@11.0.1.patch
+  minimatch@11.0.8: patches/minimatch@11.0.8.patch
   eslint-plugin-import@2.32.0: patches/eslint-plugin-import@2.32.0.patch

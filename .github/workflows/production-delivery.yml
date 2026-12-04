@@ -57,6 +57,10 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
   publish:
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     needs: deliver
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -69,13 +73,14 @@ jobs:
         github.event.workflow_run.path == '.github/workflows/ci.yml' &&
         github.event.workflow_run.repository.id == github.repository_id &&
         github.event.workflow_run.head_repository.id == github.repository_id))
-    uses: tsilva/.github/.github/workflows/production-sentry-prebuilt.yml@main
+    uses: tsilva/.github/.github/workflows/production-sentry-fleet-prebuilt.yml@d8ea0fc593ee620bda1b84a07ab70ce622a2d045
     with:
       project_id: prj_SnsRSVzZt8kjVFQ33AqbwsHKdZPp
       project_name: llame
       production_domains: '["llame.tsilva.eu"]'
       public_environment: '["NEXT_PUBLIC_ENABLE_VERCEL_INSIGHTS","NEXT_PUBLIC_GA_MEASUREMENT_ID","NEXT_PUBLIC_SENTRY_DSN","SENTRY_ORG","SENTRY_PROJECT"]'
+      inject_browser_maps: true
+      next_server_maps: true
       promote: ${{ !inputs.stage_prebuilt }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}

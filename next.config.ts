@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import type { NextConfig } from "next";
 import { execSync } from "child_process";
 import path from "path";
@@ -22,9 +23,26 @@ const getGitHash = () => {
   }
 };
 
+const handoffSourceMaps = process.env.SENTRY_MAP_HANDOFF === "true";
+
+function injectServerDebugIds({ distDir }: { distDir: string }) {
+  const cli = process.env.SENTRY_HANDOFF_CLI;
+  if (!cli || !path.isAbsolute(cli)) {
+    throw new Error("Missing the verified Sentry CLI for the source-map handoff.");
+  }
+  execFileSync(cli, ["sourcemaps", "inject", "."], {
+    cwd: path.resolve(distDir, "server"),
+    env: { HOME: process.env.RUNNER_TEMP },
+    stdio: "inherit",
+  });
+}
+
 const nextConfig: NextConfig = {
+  productionBrowserSourceMaps: handoffSourceMaps,
+  ...(handoffSourceMaps ? { compiler: { runAfterProductionCompile: injectServerDebugIds } } : {}),
   output: "export",
   turbopack: {
+    ...(handoffSourceMaps ? { debugIds: true } : {}),
     resolveAlias: {
       sharp: {
         browser: "./src/lib/empty-browser-module.ts",
@@ -43,10 +61,10 @@ const nextConfig: NextConfig = {
 const isHostedBuild = process.env.VERCEL === "1" && Boolean(process.env.VERCEL_DEPLOYMENT_ID);
 
 export default withSentryConfig(nextConfig, {
-  sourcemaps: { disable: !isHostedBuild },
+  sourcemaps: { disable: handoffSourceMaps || !isHostedBuild },
   webpack: { disableSentryConfig: !isHostedBuild },
-  useRunAfterProductionCompileHook: isHostedBuild ? undefined : false,
-  authToken: isHostedBuild ? process.env.SENTRY_AUTH_TOKEN : undefined,
+  useRunAfterProductionCompileHook: isHostedBuild && !handoffSourceMaps ? undefined : false,
+  authToken: isHostedBuild && !handoffSourceMaps ? process.env.SENTRY_AUTH_TOKEN : undefined,
   org: process.env.SENTRY_ORG ?? DEFAULT_SENTRY_ORG,
   project: process.env.SENTRY_PROJECT ?? DEFAULT_SENTRY_PROJECT,
   silent: !process.env.CI,

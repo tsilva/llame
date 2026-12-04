@@ -25,14 +25,14 @@ const getGitHash = () => {
 
 const handoffSourceMaps = process.env.SENTRY_MAP_HANDOFF === "true";
 
-function injectServerDebugIds({ distDir }: { distDir: string }) {
+async function injectServerDebugIds({ distDir }: { distDir: string }) {
   const cli = process.env.SENTRY_HANDOFF_CLI;
   if (!cli || !path.isAbsolute(cli)) {
     throw new Error("Missing the verified Sentry CLI for the source-map handoff.");
   }
   execFileSync(cli, ["sourcemaps", "inject", "."], {
     cwd: path.resolve(distDir, "server"),
-    env: { HOME: process.env.RUNNER_TEMP },
+    env: { HOME: process.env.RUNNER_TEMP, NODE_ENV: "production" },
     stdio: "inherit",
   });
 }

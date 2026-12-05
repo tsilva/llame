@@ -117,7 +117,7 @@ test("TypeScript ESLint's actual named minimatch dependency preserves default-pr
   const parserRequire = createRequire(importRequire.resolve("@typescript-eslint/parser"));
   const estreeRequire = createRequire(parserRequire.resolve("@typescript-eslint/typescript-estree"));
   const { minimatch } = estreeRequire("minimatch");
-  assert.equal(estreeRequire("minimatch/package.json").version, "11.0.8");
+  assert.equal(estreeRequire("minimatch/package.json").version, "11.0.10");
   // useProgramFromProjectService uses this named API with dot: true.
   for (const [file, pattern, expected] of [
     [".hidden.ts", "**/*.ts", true],
@@ -135,7 +135,7 @@ test("Sentry's entire matcher graph resolves the exact approved fixed versions",
   const globRequire = createRequire(coreRequire.resolve("glob"));
   const matcherRequire = createRequire(globRequire.resolve("minimatch"));
   assert.equal(coreRequire("glob/package.json").version, "14.0.6");
-  assert.equal(globRequire("minimatch/package.json").version, "11.0.8");
+  assert.equal(globRequire("minimatch/package.json").version, "11.0.10");
   assert.equal(globRequire("path-scurry/package.json").version, "3.0.0");
   assert.equal(matcherRequire("@isaacs/nonrecursive-glob-match/package.json").version, "1.1.0");
 });

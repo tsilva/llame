@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from common import Infisical, SecretError
 
-PROJECT = "7f771476-0638-4f74-8400-b7628ec63df4"
+PROJECT = "11111111-1111-4111-8111-111111111111"
 VALUE = "dummy-only '$HOME' \"quoted\"\\backslash\nsecond line\n"
 
 

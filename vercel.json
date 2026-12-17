@@ -7,6 +7,18 @@
   ],
   "headers": [
     {
+      "source": "/chat",
+      "headers": [
+        { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/chat/:model+",
+      "headers": [
+        { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
       "source": "/",
       "headers": [
         { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }

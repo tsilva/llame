@@ -37,7 +37,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@6b6b4fb4544daeea17d180e5155eb70f8e0a5dd9
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@5401ad6fb90b7ce4a2a1867b334c278a2636ac95
     with:
       audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
 
@@ -130,3 +130,13 @@ jobs:
       promote: ${{ !inputs.stage_prebuilt }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  invalidate:
+    needs: publish
+    if: >-
+      !cancelled() && !inputs.stage_prebuilt && !inputs.cache_audit &&
+      (needs.publish.result == 'success' || needs.publish.result == 'failure')
+    permissions:
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/refresh-public-pages.yml@5401ad6fb90b7ce4a2a1867b334c278a2636ac95

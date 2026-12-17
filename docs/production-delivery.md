@@ -30,7 +30,7 @@ When updating the shared pin, inspect reusable workflows and nested actions. Git
 
 The build hands off a complete public asset manifest. A routine build can omit unchanged files from the transfer after a verified promotion. The publisher checks omitted objects in storage. Both paths require public verification before promotion. For a challenged CDN request, follow the [independent verification and rollback checklist](../RELEASE_CHECKLIST.md#release-and-rollback).
 
-The cache check warms the previous homepage before promotion. The pinned purge job refreshes only `https://llame.tsilva.eu/`. Require a fresh release marker and a replacement cache hit at the original Cloudflare location, plus successful bypass and browser asset checks. If only browser verification failed after a successful purge, retry that job against the original promotion. The scheduled check and manual `cache_audit` input inspect production without publishing or purging.
+The cache check warms the previous homepage before promotion. The pinned purge job refreshes only `https://llame.tsilva.eu/`. Prefer a cache hit for the promoted release at the original Cloudflare location before expiry. If routing changes completely, require two consecutive rounds of browser hits for that release before expiry. Stale responses block this fallback. Bypass and browser asset checks remain mandatory. If only browser verification failed after a successful purge, retry that job against the original promotion. The scheduled check and manual `cache_audit` input inspect production without publishing or purging.
 
 ## Staging a prebuilt deployment
 

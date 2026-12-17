@@ -28,3 +28,18 @@ it("uses a local module entry and revokes its object URL on startup", () => {
   expect(worker).toHaveBeenCalledWith("blob:https://llame.tsilva.eu/test", { type: "module" });
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:https://llame.tsilva.eu/test");
 });
+
+it("revokes the local module URL even if the browser blocks worker startup", () => {
+  const blobUrl = "blob:https://llame.tsilva.eu/blocked";
+  const revokeObjectURL = vi.fn();
+  vi.stubGlobal("URL", { createObjectURL: () => blobUrl, revokeObjectURL });
+  vi.stubGlobal("Worker", class {
+    constructor() {
+      throw new DOMException("Worker blocked", "SecurityError");
+    }
+  });
+  vi.stubEnv("NEXT_PUBLIC_INFERENCE_URL", url);
+
+  expect(() => createInferenceWorker()).toThrow("Worker blocked");
+  expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith(blobUrl);
+});

@@ -37,7 +37,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@7df8cc3ba153133caabab4503bc47fc697c1f830
     with:
       audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
 
@@ -107,6 +107,9 @@ jobs:
            if error.code not in (400,401,403):raise SystemExit('Unexpected authentication status; private response suppressed.')
            print('Verified: ordinary Production job on the allowed caller path was denied Infisical access (HTTP '+str(error.code)+').')
 
+  # Before rotating the shared pin, check the repository allowlist for
+  # actions/cache, actions/cache/restore and actions/cache/save separately.
+  # The browser verifier uses the combined action after staging succeeds.
   publish:
     needs: eligibility
     if: needs.eligibility.result == 'success' && needs.eligibility.outputs.publish == 'true'

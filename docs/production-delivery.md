@@ -1,6 +1,6 @@
 # Production delivery
 
-A successful `CI` completion for a push to `main` triggers `.github/workflows/production-delivery.yml` through `workflow_run`. After checking which files changed, the workflow calls the shared `production-prebuilt-pipeline.yml`, which runs every stage below. After secret scanning, it calls the trusted workflow in public `tsilva/.github`, pinned to a reviewed full commit SHA. The privileged job checks out only the shared implementation, rechecks the same latest main commit's already successful CI, and syncs its fixed Production allowlist. A separate GitHub Actions job builds the exact commit, stages its prebuilt artifact on Vercel, verifies that deployment, then promotes it to production. Vercel's automatic Git deployments remain disabled so they cannot race synchronization.
+A successful `CI` completion for a push to `main` triggers `.github/workflows/production-delivery.yml` through `workflow_run`. The pinned `release-eligibility.yml` workflow checks the exact commit, scan evidence and changed files. For releases, `production-runtime-sync.yml` synchronizes allowlisted Production settings. The privileged job checks out only the shared implementation. The separate `next-release.yml` workflow prepares staging in parallel and waits for successful synchronization before reading Production build settings. GitHub Actions builds the static export and stages a prebuilt deployment. Vercel's automatic Git deployments remain disabled so they cannot race synchronization.
 
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI
@@ -12,9 +12,9 @@ successful. CI artifacts and caches are not imported into the trusted sync job.
 
 Infisical remains the source of application secrets. The shared GitHub reader has Viewer access to the assigned production vaults, and the completed rollout requires its server-side OIDC policy to match the exact approved reusable workflow revision, caller repository IDs, owner ID, main branch and Production context. The trusted `apps.json` selects the source vault and destination from the immutable caller repository ID; app files and inputs cannot change that mapping. The reader itself can access all assigned vaults inside the trusted job. The Infisical reader token stays in the trusted job, which sends the allowlisted values only to their configured Production destination. The Vercel deployment credential remains in this repository's GitHub Production environment.
 
-The pinned shared source and [trust contract](https://github.com/tsilva/.github/blob/c262be7b75fe4654c170eb5e13240808a70b9936/.github/actions/production-delivery/README.md) are authoritative. App repositories retain only the pinned caller workflow. Source/destination mappings, credential handling and boundary tests are maintained centrally; no app code executes in the privileged job.
+The pinned shared source and [trust contract](https://github.com/tsilva/.github/blob/9062b057ac84c558c5dbfeaa3ff1a469bd7967ee/.github/actions/production-delivery/README.md) are authoritative. LLAME keeps the caller and an owner-only public asset receipt workflow. Source/destination mappings, credential handling and boundary tests are maintained centrally; no app code executes in the privileged job.
 
-The workflow does not run on pull requests or forks, export `.env` files, upload secret artifacts, delete secret variables, or change preview/development variables. All required source keys and destination targets are checked before writes. Failed CI or sync prevents deployment. Existing production remains live on failure.
+The workflow does not run on pull requests or forks, export `.env` files, upload secret artifacts, delete secret variables, or change preview/development variables. All required source keys and destination targets are checked before writes. Failed CI or sync prevents deployment. A failed check after promotion can leave the new release live. Check the alias and purge status before retrying.
 
 Automatic secret-change delivery uses a standalone Cloudflare Worker with a private GitHub App, independent of application deployments. Each vault's signed General webhook is restricted to `prod`, `/`, and `secrets.modified`. The relay receives event metadata and never fetches application secrets. It verifies raw-body HMACs and timestamps, stores pending routing metadata durably, coalesces bursts and retries dispatches during GitHub outages. A per-repository installation token starts only the fixed entry workflow on `main`. The relay endpoint is `https://production-deployment-relay.tsilva-production-delivery.workers.dev/infisical`. Webhook activation and per-app live verification are required before calling the automatic path operational.
 
@@ -23,6 +23,14 @@ Use **Actions → Production delivery → Run workflow → main** to recover aft
 Native Infisical syncs are disabled after this workflow has successfully replaced them. Updating a deployment credential in GitHub does not replace application keys in Infisical.
 
 Production delivery classifies public settings through the pinned `configNames` list; all other allowlisted values remain write-only Secrets. Vercel’s Require Separate Values policy stays enabled: real Production secrets must differ from non-production values. Existing variables are updated by their exact Production IDs. A legacy Secret explicitly listed as public configuration is replaced only in Production because Vercel cannot convert it to Config in place; Preview and Development rows are preserved. Provider responses and credential values are never logged. A failed sync holds deployment; rerun delivery after fixing the named key at its source.
+
+## Release verification
+
+When updating the shared pin, inspect reusable workflows and nested actions. GitHub requires separate allowlist entries for `actions/cache`, `actions/cache/restore` and `actions/cache/save`. Match their exact reviewed revisions. A missing combined action can prevent the final browser check from starting even when staging passed.
+
+The build hands off a complete public asset manifest. A routine build can omit unchanged files from the transfer after a verified promotion. The publisher checks omitted objects in storage. Both paths require public verification before promotion. For a challenged CDN request, follow the [independent verification and rollback checklist](../RELEASE_CHECKLIST.md#release-and-rollback).
+
+The cache check warms the previous homepage before promotion. The pinned purge job refreshes only `https://llame.tsilva.eu/`. Require a fresh release marker and a replacement cache hit at the original Cloudflare location, plus successful bypass and browser asset checks. If only browser verification failed after a successful purge, retry that job against the original promotion. The scheduled check and manual `cache_audit` input inspect production without publishing or purging.
 
 ## Staging a prebuilt deployment
 
@@ -33,7 +41,7 @@ GitHub Actions seals the source maps from the exact Production build and removes
 ## Documentation-only changes
 
 CI still runs on `main`. Before automatic delivery, GitHub compares the candidate
-with the previous successful automatic run. Changes confined to Markdown under
+with the most recent confirmed promotion. Read-only audits do not count as releases. Changes confined to Markdown under
 `docs/` and the root documentation files listed in the workflow skip deployment.
 The check considers both names of a renamed file. Mixed changes, missing history,
 divergent commits and comparisons of 300 or more files follow normal delivery.

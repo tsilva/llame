@@ -21,10 +21,32 @@
 - `NEXT_PUBLIC_SENTRY_DSN` is set for production if error reporting is desired.
 - `NEXT_PUBLIC_SENTRY_ENABLED=true` is set only when you intentionally want Sentry enabled outside production.
 - `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` is set only if you need to override the default production tracing sample rate.
-- `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, and `SENTRY_PROJECT` are configured for the hosted Vercel build.
+- The pinned GitHub Actions jobs synchronize allowlisted Production settings from Infisical and upload encrypted source maps through the isolated Sentry job. Keep the upload token out of the application build.
 - `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set only if analytics should be enabled.
 - `vercel.json` contains COOP/COEP, CSP, referrer, content-type, and permissions headers.
 - The live deployment serves the static export and preserves `SharedArrayBuffer` support.
+
+## Release and rollback
+
+Production delivery follows successful CI on the exact main commit. A manual
+`stage_prebuilt` run stages without promoting. Local builds use the original
+same-origin worker. With `NEXT_R2=true`, the build compiles a standalone
+inference module and loads it through a local module worker. The client and
+the worker pin their dependencies by SHA-256. Never put prompts, models,
+private configuration or source maps in the public bucket.
+
+- Verify all public assets before promotion, including the ONNX module and
+  binary. If a hosted read is challenged, run the pinned shared
+  `confirm-next.mjs llame RUN_ID SHA` helper as owner for that attempt.
+- Verify a ready worker in a fresh chat, isolation, equation fonts and the
+  correct release on direct model URLs. The chat rewrite stays uncached.
+- Only the anonymous query-free homepage is eligible for a 24-hour edge
+  lifetime. Browsers revalidate. Confirm the targeted purge and replacement
+  HIT in the release log. Use the read-only `cache_audit` dispatch to repeat
+  the daily check. Lighthouse runs separately.
+- Retain the previous manifest and its assets. After rolling back to a
+  verified deployment, repeat the exact homepage purge and verify the
+  restored release, asset versions and chat startup before resuming releases.
 
 ## Production support rules
 

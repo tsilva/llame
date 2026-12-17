@@ -11,7 +11,7 @@ if (!fs.existsSync(outDir)) {
 }
 
 const vercelConfig = JSON.parse(fs.readFileSync(vercelConfigPath, "utf8"));
-const headers = vercelConfig.headers?.[0]?.headers ?? [];
+const headers = vercelConfig.headers?.find((rule) => rule.source === "/(.*)")?.headers ?? [];
 const headerKeys = new Set(headers.map((header) => header.key));
 const requiredHeaders = [
   "Cross-Origin-Embedder-Policy",

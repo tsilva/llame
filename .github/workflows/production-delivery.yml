@@ -20,68 +20,90 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  changes:
-    name: Check for documentation-only changes
+  eligibility:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.path == '.github/workflows/ci.yml' &&
-       github.event.workflow_run.repository.id == github.repository_id &&
-       github.event.workflow_run.head_sha == github.sha &&
-       github.event.workflow_run.head_repository.id == github.repository_id)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch') ||
+       (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+        github.event.workflow_run.repository.id == github.repository_id &&
+        github.event.workflow_run.head_repository.id == github.repository_id))
     permissions:
-      actions: read
       contents: read
-    outputs:
-      docs_only: ${{ steps.diff.outputs.docs_only }}
-    steps:
-      - name: Compare with the last successful automatic delivery
-        id: diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 0; fi
-          repo="repos/$GITHUB_REPOSITORY"
-          runs="$repo/actions/workflows/production-delivery.yml/runs"
-          # Keep delivery enabled if history is unavailable or the comparison could be incomplete.
-          if base=$(gh api "$runs?event=workflow_run&branch=main&status=success&per_page=20" |
-              jq -r --argjson run "$GITHUB_RUN_NUMBER" --arg head "$GITHUB_SHA" '
-                first(.workflow_runs[] | select(.run_number < $run and .head_sha != $head) | .head_sha) // empty') &&
-             [[ "$base" =~ ^[0-9a-f]{40}$ ]] &&
-             gh api "$repo/compare/$base...$GITHUB_SHA" |
-              jq -e --arg base "$base" '
-                def doc:
-                  test("^docs/.+[.]md\\z") or
-                  test("^(README|CONTRIBUTING|CHANGELOG|CODE_OF_CONDUCT|SECURITY|AGENTS|CLAUDE|SPECS|RELEASE_CHECKLIST|DESIGN_SYSTEM|CONTEXT|PLAN)[.]md\\z");
-                .status == "ahead" and .merge_base_commit.sha == $base and
-                (.files | type == "array" and length > 0 and length < 300 and
-                  all(.[]; (.filename | doc) and ((.previous_filename // .filename) | doc)))' >/dev/null
-          then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "Only documentation changed. Skipping automatic delivery." >> "$GITHUB_STEP_SUMMARY"
-          fi
+      actions: read
+    uses: tsilva/.github/.github/workflows/release-eligibility.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
 
-  production:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    name: Production
+  deliver:
+    needs: eligibility
+    if: needs.eligibility.result == 'success' && needs.eligibility.outputs.publish == 'true'
     permissions:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-prebuilt-pipeline.yml@a160737d516e003eb882635058702e6ee89abce1
+    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@bfbc8c863d2086abc0ff7eec365749c181a5db42
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  verify-reader-isolation:
+    if: >-
+      (github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch') ||
+       (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+        github.event.workflow_run.repository.id == github.repository_id &&
+        github.event.workflow_run.head_repository.id == github.repository_id))) &&
+      ((github.event_name == 'workflow_dispatch'))
+    runs-on: ubuntu-24.04
+    environment: Production
+    permissions:
+      id-token: write
+    steps:
+      - name: Ordinary caller must be denied the shared reader
+        shell: python
+        run: |
+          import os,json,urllib.request,urllib.error,urllib.parse,base64
+          url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'];assert urllib.parse.urlsplit(url).hostname.endswith('.actions.githubusercontent.com')
+          r=urllib.request.Request(url+('&' if '?' in url else '?')+urllib.parse.urlencode({'audience':'https://app.infisical.com'}),headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urllib.request.urlopen(r,timeout=20) as resp:jwt=json.load(resp)['value']
+          claims=json.loads(base64.urlsafe_b64decode(jwt.split('.')[1]+'==='))
+          assert claims['workflow_ref']=='tsilva/llame/.github/workflows/production-delivery.yml@refs/heads/main'
+          assert claims['repository_id']=='1174573273' and claims['environment']=='Production'
+          job_workflow_path = claims.get('job_workflow_ref', '').partition('@')[0]
+          assert job_workflow_path != 'tsilva/.github/.github/workflows/production-delivery.yml'
+          r=urllib.request.Request('https://app.infisical.com/api/v1/auth/oidc-auth/login',data=json.dumps({'identityId':'672c01c3-c025-40f9-b89b-5abcc03e8261','jwt':jwt}).encode(),headers={'Content-Type':'application/json'},method='POST')
+          try:
+           with urllib.request.urlopen(r,timeout=20) as resp:resp.read()
+           raise SystemExit('SECURITY CHECK FAILED: ordinary job unexpectedly authenticated.')
+          except urllib.error.HTTPError as error:
+           if error.code not in (400,401,403):raise SystemExit('Unexpected authentication status; private response suppressed.')
+           print('Verified: ordinary Production job on the allowed caller path was denied Infisical access (HTTP '+str(error.code)+').')
+
+  publish:
+    needs: eligibility
+    if: needs.eligibility.result == 'success' && needs.eligibility.outputs.publish == 'true'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/next-release.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
+      # Verify the first targeted purge while the homepage still bypasses caching.
+      cache-contract: false
+      purge-homepage: true
+      parallel-preparation: true
+      full-handoff: ${{ needs.eligibility.outputs.incremental != 'true' }}
       project_id: prj_SnsRSVzZt8kjVFQ33AqbwsHKdZPp
       project_name: llame
       production_domains: '["llame.tsilva.eu"]'
       public_environment: '["NEXT_PUBLIC_ENABLE_VERCEL_INSIGHTS","NEXT_PUBLIC_GA_MEASUREMENT_ID","NEXT_PUBLIC_SENTRY_DSN","SENTRY_ORG","SENTRY_PROJECT"]'
-      inject_browser_maps: true
-      next_server_maps: true
-      stage_prebuilt: ${{ inputs.stage_prebuilt == true }}
+      promote: ${{ !inputs.stage_prebuilt }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

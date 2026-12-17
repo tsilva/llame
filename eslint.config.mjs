@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     ".vercel/**",
     "next-env.d.ts",
     "public/onnxruntime/**",
+    "public/llame-inference/**",
   ]),
 ]);
 

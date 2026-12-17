@@ -24,6 +24,10 @@ export function getOnnxWasmAssetBaseUrl(locationLike: WorkerLocationLike | null 
 }
 
 export function getOnnxWasmAssetPaths(locationLike: WorkerLocationLike | null | undefined) {
+  const mjs = process.env.NEXT_PUBLIC_ORT_MODULE;
+  const wasm = process.env.NEXT_PUBLIC_ORT_WASM;
+  if (mjs && wasm) return { mjs, wasm };
+
   const baseUrl = getOnnxWasmAssetBaseUrl(locationLike);
   if (!baseUrl) return null;
 

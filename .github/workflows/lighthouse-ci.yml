@@ -1,18 +1,25 @@
 name: Lighthouse CI
 
 on:
-  push:
-    branches: ["main"]
+  schedule:
+    - cron: "43 4 * * *"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  actions: read
+  contents: read
 
 concurrency:
-  group: lighthouse-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: lighthouse-ci-${{ github.ref }}
+  cancel-in-progress: false
 
+# To verify the current release without deploying or purging, use
+# gh workflow run production-delivery.yml --ref main -f cache_audit=true
+# The cache check requires a warm HTML hit and live release assets.
+# This separate schedule scores the last promoted release.
 jobs:
   audit:
-    uses: tsilva/.github/.github/workflows/lighthouse-ci.yml@main
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
       url: "https://llame.tsilva.eu/"
+      shared-browser: true

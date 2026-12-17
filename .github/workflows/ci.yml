@@ -11,6 +11,13 @@ permissions:
 
 jobs:
   test:
-    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@0838d117e99dd59e0b4c6cf1764ddbb949bb0415
+    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
       node-version: "22"
+
+  snapshot:
+    name: Production snapshot
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
+    with:
+      current_files: true

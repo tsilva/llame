@@ -1,5 +1,6 @@
 "use client";
 
+import { createInferenceWorker } from "@/lib/createInferenceWorker";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   WorkerResponse,
@@ -247,10 +248,7 @@ export function useInferenceWorker(): UseInferenceWorkerReturn {
       return worker;
     }
 
-    const worker = new Worker(
-      new URL("../workers/inference.worker.ts", import.meta.url),
-      { type: "module" },
-    );
+    const worker = createInferenceWorker();
     attachWorker(worker);
     return worker;
   }, [attachWorker]);

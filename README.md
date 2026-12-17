@@ -40,7 +40,7 @@ pnpm run check:verified-model-sitemap
 
 The sitemap lists the homepage and model chat pages. Preset and verified model pages use the same route list for the static build and the sitemap.
 
-- Local builds skip Sentry source-map uploads. Hosted Vercel builds handle uploads.
+- Local builds skip Sentry source-map uploads. GitHub Actions seals the browser, inference worker and server maps for the isolated Sentry uploader.
 - This repo enforces pnpm for installs.
 - The browser-only inference dependency graph excludes `onnxruntime-node`. Next lint keeps its rules and uses a compatible `tinyglobby` registry alias for project-directory discovery; `pnpm test:dependency-security` verifies both boundaries.
 - `pnpm install` configures the repo-managed pre-commit hook in `githooks/`.
@@ -49,7 +49,7 @@ The sitemap lists the homepage and model chat pages. Preset and verified model p
 - WebGPU is the supported inference device.
 - Tokenization view can colorize the prompt input and visible chat messages after the selected model is loaded, using that model's tokenizer in the inference worker.
 - Conversations, including uploaded images, are stored in IndexedDB, with `llame-` localStorage keys for settings and migration state.
-- The Vercel deployment serves a static export with COOP/COEP and CSP headers for browser inference.
+- Vercel serves the static export with COOP/COEP and CSP headers for browser inference. GitHub Actions publishes versioned public assets to R2. See the [release checklist](RELEASE_CHECKLIST.md) for verification and rollback.
 
 ## Architecture
 

@@ -75,3 +75,6 @@ tmp/playwright-*/
 /.local/repo-inbox/
 /.internal/
 /.runbox.yaml
+
+# Isolated release worker built before the static export
+/public/llame-inference/

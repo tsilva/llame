@@ -1,12 +1,19 @@
 name: Production delivery
+run-name: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'Audit public HTML cache' || 'Production delivery' }}
 
 on:
+  schedule:
+    - cron: '53 3 * * *'
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
+      cache_audit:
+        type: boolean
+        description: Only audit public HTML caching without deployment or purge
+        default: false
       stage_prebuilt:
         description: Stage and verify a GitHub-built artifact without changing production domains
         type: boolean
@@ -16,14 +23,28 @@ permissions:
   contents: read
 
 concurrency:
-  group: production-secret-delivery
+  group: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'cache-audit' || 'production-secret-delivery' }}
   cancel-in-progress: false
 
 jobs:
+  cache:
+    needs: eligibility
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' || inputs.cache_audit == true) ||
+       (needs.eligibility.result == 'success' && needs.eligibility.outputs.publish == 'true' && !inputs.stage_prebuilt))
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
+    with:
+      audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
+
   eligibility:
     if: >-
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch') ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -51,7 +72,7 @@ jobs:
   verify-reader-isolation:
     if: >-
       (github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'workflow_dispatch') ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -60,7 +81,7 @@ jobs:
         github.event.workflow_run.path == '.github/workflows/ci.yml' &&
         github.event.workflow_run.repository.id == github.repository_id &&
         github.event.workflow_run.head_repository.id == github.repository_id))) &&
-      ((github.event_name == 'workflow_dispatch'))
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit))
     runs-on: ubuntu-24.04
     environment: Production
     permissions:
@@ -95,8 +116,7 @@ jobs:
       id-token: write
     uses: tsilva/.github/.github/workflows/next-release.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
-      # Verify the first targeted purge while the homepage still bypasses caching.
-      cache-contract: false
+      cache-contract: true
       purge-homepage: true
       parallel-preparation: true
       full-handoff: ${{ needs.eligibility.outputs.incremental != 'true' }}

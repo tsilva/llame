@@ -1,5 +1,6 @@
 "use client";
 
+import { getModelPreset } from "@/lib/constants";
 import * as Sentry from "@sentry/nextjs";
 import { isSentryEnabled } from "@/lib/sentry";
 export { installSentryTestHook, SENTRY_TEST_EXCEPTION_MESSAGE } from "@/lib/sentryTestHook";
@@ -49,6 +50,14 @@ export function trackProductEvent(name: string, payload: TelemetryContext = {}) 
   if (!isProductionTelemetryEnabled()) return;
 
   if (typeof window !== "undefined" && typeof window.gtag === "function") {
-    window.gtag("event", name, payload);
+    // Model IDs and revisions can be supplied by the user. Only send
+    // identifiers from the built-in catalog, never arbitrary input.
+    const fields = { ...payload };
+    if (typeof fields.model_id === "string") {
+      const preset = getModelPreset(fields.model_id);
+      if (preset?.id !== fields.model_id) fields.model_id = "custom";
+    }
+    delete fields.model_revision;
+    window.gtag("event", name, fields);
   }
 }

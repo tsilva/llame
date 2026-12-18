@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
 
 import {
+  trackProductEvent,
   installSentryTestHook,
   SENTRY_TEST_EXCEPTION_MESSAGE,
 } from "./telemetry";
@@ -35,5 +36,23 @@ describe("installSentryTestHook", () => {
     cleanup();
 
     expect(window.__sentryTest).toBeUndefined();
+  });
+});
+
+describe("product analytics", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    delete window.gtag;
+  });
+
+  it("keeps user-selected identifiers and revisions out of events", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    window.gtag = vi.fn();
+    trackProductEvent("model_loaded", {
+      model_id: "private/model", model_revision: "private-branch", device: "cpu",
+    });
+    expect(window.gtag).toHaveBeenCalledWith("event", "model_loaded", {
+      model_id: "custom", device: "cpu",
+    });
   });
 });

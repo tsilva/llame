@@ -22,7 +22,13 @@
 - `NEXT_PUBLIC_SENTRY_ENABLED=true` is set only when you intentionally want Sentry enabled outside production.
 - `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` is set only if you need to override the default production tracing sample rate.
 - The pinned GitHub Actions jobs synchronize allowlisted Production settings from Infisical and upload encrypted source maps through the isolated Sentry job. Keep the upload token out of the application build.
-- `NEXT_PUBLIC_GA_MEASUREMENT_ID` is set only if analytics should be enabled.
+- Set `NEXT_PUBLIC_GA_MEASUREMENT_ID` only for analytics-enabled builds. Verify
+  one page view per transition between the production homepage and chat.
+  The shared layout groups chat and model URLs under `/chat`. Keep automatic
+  history-based page views off in the web stream. Model selection and clearing
+  the new-chat query must not add views. Verify that URLs and referrers
+  exclude query strings, fragments and custom model identifiers.
+- Check that preview origins, Global Privacy Control and Do Not Track skip the loader.
 - `vercel.json` contains COOP/COEP, CSP, referrer, content-type, and permissions headers.
 - The live deployment serves the static export and preserves `SharedArrayBuffer` support.
 

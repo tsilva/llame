@@ -5,6 +5,7 @@ import {
   sharedSiteMetadata,
 } from "@/lib/siteMetadata";
 import { getSentryTestHookInlineScript } from "@/lib/sentryTestHook";
+import PublicAnalytics from "@/components/PublicAnalytics";
 import "./base.css";
 
 export const viewport: Viewport = {
@@ -32,6 +33,9 @@ export default function RootLayout({
       </head>
       <body>
         {children}
+        {process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID && (
+          <PublicAnalytics measurementId={process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
+        )}
       </body>
     </html>
   );

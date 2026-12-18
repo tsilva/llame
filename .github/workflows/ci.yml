@@ -11,6 +11,11 @@ permissions:
 
 jobs:
   test:
+    concurrency:
+      group: >-
+        ci-test-${{ github.event_name }}-${{ github.event_name == 'pull_request' &&
+        github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
     uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
       node-version: "22"
@@ -18,6 +23,6 @@ jobs:
   snapshot:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf
     with:
       current_files: true

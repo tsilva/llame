@@ -46,3 +46,14 @@ with the most recent confirmed promotion. Read-only audits do not count as relea
 The check considers both names of a renamed file. Mixed changes, missing history,
 divergent commits and comparisons of 300 or more files follow normal delivery.
 Manual and secret-change dispatches still require successful CI and bypass this filter.
+
+## Early Hints and cache warming
+
+Keep the public asset origin in the HTML response’s preconnect `Link` header.
+Cloudflare can send it in an HTTP 103 response while the page loads. A warm
+response may arrive first.
+
+The separate **Warm public HTML** workflow checks the exact promotion and purge
+before warming the homepage, chat index and published model chat pages listed in
+the sitemap. It verifies HTML cache hits and the expected release. A failure is
+reported separately from delivery. Other Cloudflare locations may still be cold.

@@ -9,18 +9,21 @@
     {
       "source": "/chat",
       "headers": [
+        { "key": "Link", "value": "<https://assets-llame.tsilva.eu>; rel=preconnect" },
         { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
       "source": "/chat/:model+",
       "headers": [
+        { "key": "Link", "value": "<https://assets-llame.tsilva.eu>; rel=preconnect" },
         { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
       ]
     },
     {
       "source": "/",
       "headers": [
+        { "key": "Link", "value": "<https://assets-llame.tsilva.eu>; rel=preconnect" },
         { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
       ]
     },

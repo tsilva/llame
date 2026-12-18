@@ -36,8 +36,8 @@ the worker pin their dependencies by SHA-256. Never put prompts, models,
 private configuration or source maps in the public bucket.
 
 - Verify all public assets before promotion, including the ONNX module and
-  binary. If a hosted read is challenged, run the pinned shared
-  `confirm-next.mjs llame RUN_ID SHA` helper as owner for that attempt.
+  binary. If Cloudflare challenges a read, require the same checks from
+  the independent hosted verifier. A challenge alone never passes.
 - Verify a ready worker in a fresh chat, isolation, equation fonts and the
   correct release on direct model URLs. The chat rewrite stays uncached.
 - Only the anonymous query-free homepage is eligible for a 24-hour edge

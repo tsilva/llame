@@ -65,9 +65,9 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@bfbc8c863d2086abc0ff7eec365749c181a5db42
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@b5eee5cae93a2a78ba2b60ec1232efe78fe057c3
+    with:
+      operation: sync
 
   verify-reader-isolation:
     if: >-
@@ -111,13 +111,13 @@ jobs:
   # actions/cache, actions/cache/restore and actions/cache/save separately.
   # The browser verifier uses the combined action after staging succeeds.
   publish:
-    needs: eligibility
+    needs: [eligibility, deliver]
     if: needs.eligibility.result == 'success' && needs.eligibility.outputs.publish == 'true'
     permissions:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/next-release.yml@f1e8a12df2d794978cba945da202128d858d5f94
+    uses: tsilva/.github/.github/workflows/broker-next.yml@b5eee5cae93a2a78ba2b60ec1232efe78fe057c3
     with:
       cache-contract: true
       purge-homepage: true
@@ -128,8 +128,6 @@ jobs:
       production_domains: '["llame.tsilva.eu"]'
       public_environment: '["NEXT_PUBLIC_ENABLE_VERCEL_INSIGHTS","NEXT_PUBLIC_GA_MEASUREMENT_ID","NEXT_PUBLIC_SENTRY_DSN","SENTRY_ORG","SENTRY_PROJECT"]'
       promote: ${{ !inputs.stage_prebuilt }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
   invalidate:
     needs: publish

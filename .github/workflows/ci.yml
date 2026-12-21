@@ -23,6 +23,6 @@ jobs:
   snapshot:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@0fe5660cbfb9aa3b9f701ea30fbdc08b6e043416
     with:
       current_files: true

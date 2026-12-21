@@ -22,7 +22,6 @@ import {
   TotalProgressInfo,
 } from "@/types";
 import { getModelDisplayName } from "@/lib/constants";
-import { siteDescription, siteTagline } from "@/lib/siteMetadata";
 import { ModelLoadingCard } from "./ModelLoadingCard";
 import {
   MAX_PENDING_IMAGES,
@@ -47,7 +46,12 @@ interface ChatInterfaceProps {
   loadingProgress: Map<string, ProgressInfo>;
   loadingTotalProgress: TotalProgressInfo | null;
   loadingMessage: string;
-  onSend: (content: string, images?: string[]) => void | Promise<void>;
+  onSend: (content: string, images?: string[], onSent?: () => void) => void;
+  onCancelLoad?: () => void;
+  onDraftEdit?: () => void;
+  onSwitchToChat?: () => void;
+  cached?: boolean;
+  estimate?: string | null;
   onStop: () => void;
   tps: number;
   numTokens: number;
@@ -76,7 +80,7 @@ interface ChatInterfaceProps {
 interface PendingImage {
   id: string;
   dataUrl: string;
-  file: File;
+  file?: File;
 }
 
 interface Suggestion {
@@ -96,8 +100,8 @@ const STATIC_SUGGESTIONS: Suggestion[] = [
   { text: "Code bubble sort in Python" },
   { text: "What is the meaning of life?" },
   {
-    text: "Transcribe image to plain text",
-    prompt: "Extract all visible text from this image as plain text only. Preserve line breaks and paragraphs when possible. Do not add commentary, HTML, markdown, or code fences.",
+    text: "Try a sample book page",
+    prompt: "Transcribe this page as plain text. Keep the line breaks and paragraphs.",
     image: BOOK_PAGE_IMAGE_URL,
   },
 ];
@@ -129,6 +133,11 @@ export function ChatInterface({
   loadingTotalProgress,
   loadingMessage,
   onSend,
+  onCancelLoad,
+  onDraftEdit,
+  onSwitchToChat,
+  cached,
+  estimate,
   onStop,
   tps,
   numTokens,
@@ -185,7 +194,7 @@ export function ChatInterface({
   }, [conversationId, messages, isLoading, isProcessing]);
 
   useEffect(() => {
-    if (!isGenerating && textareaRef.current) {
+    if (!isGenerating && textareaRef.current && !document.querySelector("dialog[open]")) {
       textareaRef.current.focus();
     }
   }, [isGenerating]);
@@ -267,30 +276,39 @@ export function ChatInterface({
         const blob = await response.blob();
         const reader = new FileReader();
         reader.onloadend = async () => {
-          const dataUrl = await compressImage(reader.result as string);
+          const dataUrl = typeof reader.result === "string" ? await compressImage(reader.result) : null;
+          if (!dataUrl) {
+            setImageSuggestions(STATIC_SUGGESTIONS.filter(item => !item.image));
+            return;
+          }
           setImageSuggestions((prev) =>
             prev.map((s) =>
-              s.text === "Transcribe image to plain text" ? { ...s, image: dataUrl } : s
+              s.text === "Try a sample book page" ? { ...s, image: dataUrl } : s
             )
           );
         };
         reader.readAsDataURL(blob);
       } catch {
-        // Keep the original src if fetch fails
+        setImageSuggestions(STATIC_SUGGESTIONS.filter(item => !item.image));
       }
     };
     loadBookPageImage();
   }, []);
 
+  const send = (text: string, images?: string[]) => {
+    onSend(text, images, () => {
+      setInput("");
+      setPendingImages([]);
+    });
+  };
+
   const handleSend = () => {
     const trimmed = input.trim();
-    if ((!trimmed && activePendingImages.length === 0) || isGenerating) return;
+    if ((!trimmed && activePendingImages.length === 0) || isGenerating || isLoading || isProcessing) return;
 
     const imageDataUrls = activePendingImages.map((img) => img.dataUrl);
 
-    setInput("");
-    setPendingImages([]);
-    onSend(trimmed, imageDataUrls.length > 0 ? imageDataUrls : undefined);
+    send(trimmed, imageDataUrls.length > 0 ? imageDataUrls : undefined);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -331,6 +349,7 @@ export function ChatInterface({
     }
     const files = Array.from(e.target.files || []);
     const newImages = await Promise.all(files.map(processFile));
+    onDraftEdit?.();
     setPendingImages((prev) =>
       [...prev, ...(newImages.filter(Boolean) as PendingImage[])].slice(0, MAX_PENDING_IMAGES)
     );
@@ -339,28 +358,30 @@ export function ChatInterface({
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    if (!allowImageInputs) return;
+    if (!allowImageInputs || isLoading) return;
     setIsDragging(true);
   };
 
   const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    if (!allowImageInputs) return;
+    if (!allowImageInputs || isLoading) return;
     setIsDragging(false);
   };
 
   const handleDrop = async (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
-    if (!allowImageInputs) return;
+    if (!allowImageInputs || isLoading) return;
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files);
     const newImages = await Promise.all(files.map(processFile));
+    onDraftEdit?.();
     setPendingImages((prev) =>
       [...prev, ...(newImages.filter(Boolean) as PendingImage[])].slice(0, MAX_PENDING_IMAGES)
     );
   };
 
   const removeImage = (id: string) => {
+    onDraftEdit?.();
     setPendingImages((prev) => prev.filter((img) => img.id !== id));
   };
 
@@ -431,30 +452,35 @@ export function ChatInterface({
         onScroll={handleMessagesScroll}
         className="flex-1 overflow-y-auto scrollbar-thin"
       >
-        {!hasMessages && (
-          <div className="flex h-full flex-col items-center justify-center px-4">
+        {!hasMessages && !isLoading && (
+          <div className="flex min-h-full flex-col items-center justify-center px-4 py-6">
             <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#10a37f]">
               <Sparkles size={24} className="text-white" />
             </div>
             <h1 className="mb-3 max-w-[700px] text-center text-2xl font-semibold text-[#ececec] md:text-3xl">
-              {siteTagline}
+              {isCompletionMode ? "Continue a piece of text" : "What would you like to explore?"}
             </h1>
-            <p className="max-w-[640px] text-center text-sm leading-6 text-[#b4b4b4] md:text-base">
-              {siteDescription}
+            <p className="mb-6 max-w-lg text-center text-sm leading-6 text-[#b4b4b4]">
+              {isCompletionMode ? "Write the beginning and the model will continue it." : "Ask a question or try an example. Your chat stays on this device."}
+              {isCompletionMode && <button className="ml-2 text-[#62d7b4] hover:underline" onClick={onSwitchToChat}>Switch to chat</button>}
             </p>
-            {modelName && (
-              <p className="mb-8 mt-3 text-sm text-[#8e8e8e]">
-                {isCompletionMode ? "Ready for text completion with" : "Ready to start with"} {modelName}
-              </p>
-            )}
             <div className="grid max-w-[500px] grid-cols-1 sm:grid-cols-2 gap-2">
               {suggestions.map((s: Suggestion) => (
                 <button
                   key={s.text}
-                  onClick={() => onSend(s.prompt ?? s.text, s.image ? [s.image] : undefined)}
-                  disabled={isGenerating}
-                  className="rounded-xl border border-white/[0.08] px-4 py-3 text-left text-sm text-[#b4b4b4] hover:bg-[#2f2f2f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={() => {
+                    const text = s.prompt ?? s.text;
+                    setInput(text);
+                    if (s.image) setPendingImages([{ id: "sample", dataUrl: s.image }]);
+                    send(text, s.image ? [s.image] : undefined);
+                  }}
+                  disabled={isGenerating || Boolean(input) || activePendingImages.length > 0 || s.image === BOOK_PAGE_IMAGE_URL}
+                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-left text-sm text-[#ddd] hover:border-[#62d7b4]/50 hover:bg-[#2f2f2f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
+                  {s.image && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={BOOK_PAGE_IMAGE_URL} alt="" width={26} height={34} className="rounded-sm" />
+                  )}
                   {s.text}
                 </button>
               ))}
@@ -462,7 +488,7 @@ export function ChatInterface({
           </div>
         )}
 
-        {hasMessages && (
+        {(hasMessages || isLoading) && (
           <div className="mx-auto max-w-[768px] space-y-6 px-3 py-4 md:px-4 md:py-6">
             {messages.map((msg, i) => {
               const isLastMessage = i === messages.length - 1;
@@ -498,6 +524,8 @@ export function ChatInterface({
             {/* Model loading card - shown inline when loading */}
             {isLoading && (
               <ModelLoadingCard
+                cached={cached}
+                onCancel={onCancelLoad}
                 progress={loadingProgress}
                 totalProgress={loadingTotalProgress}
                 message={loadingMessage}
@@ -523,10 +551,10 @@ export function ChatInterface({
 
       {/* Input area */}
       <div className="mx-auto w-full max-w-[768px] px-3 pb-3 pt-2 md:px-4 md:pb-4">
-        <div className="rounded-3xl border border-white/[0.08] bg-[#2f2f2f] px-4 py-3">
+        <div className="rounded-3xl border border-white/15 bg-[#303030] px-3 py-3 shadow-lg focus-within:border-[#62d7b4]/70 sm:px-4">
           {/* Image previews inside pill */}
           {activePendingImages.length > 0 && (
-            <div className="mb-2 flex flex-wrap gap-2">
+            <div className="mb-2 flex max-h-[20dvh] flex-wrap gap-3 overflow-y-auto p-2">
               {activePendingImages.map((img) => (
                 <div key={img.id} className="group relative">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -540,10 +568,11 @@ export function ChatInterface({
                     className="h-16 w-16 rounded-xl border border-white/[0.08] object-cover"
                   />
                   <button
+                    disabled={isLoading}
                     onClick={() => removeImage(img.id)}
                     aria-label="Remove image"
                     title="Remove image"
-                    className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#424242] text-white opacity-0 transition-opacity group-hover:opacity-100"
+                    className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-[#424242] text-white hover:bg-[#555]"
                   >
                     <X size={12} />
                   </button>
@@ -560,14 +589,14 @@ export function ChatInterface({
               accept="image/*"
               multiple
               className="hidden"
-              disabled={!allowImageInputs || needsLoad}
+              disabled={!allowImageInputs || isLoading}
             />
 
             {allowImageInputs && (
-              <Tooltip label={needsLoad ? "Load model first to use images" : "Upload images"}>
+              <Tooltip label="Upload images">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={needsLoad || activePendingImages.length >= MAX_PENDING_IMAGES || isGenerating}
+                  disabled={isLoading || activePendingImages.length >= MAX_PENDING_IMAGES || isGenerating}
                   className="mb-0.5 rounded-lg p-1.5 text-[#8e8e8e] hover:text-[#ececec] transition-colors disabled:opacity-40"
                   aria-label="Upload images"
                 >
@@ -594,13 +623,13 @@ export function ChatInterface({
             <TokenizedTextarea
               textareaRef={textareaRef}
               value={input}
-              onChange={setInput}
+              onChange={text => {
+                onDraftEdit?.();
+                setInput(text);
+              }}
               onKeyDown={handleKeyDown}
-              placeholder={
-                needsLoad
-                  ? `${inputLabel} (will load ${modelName}...)...`
-                  : `${inputLabel}...`
-              }
+              placeholder={inputLabel}
+              readOnly={isLoading}
               enabled={showTokenization}
               tokens={inputTokens}
             />
@@ -619,7 +648,7 @@ export function ChatInterface({
               <Tooltip label="Send message">
                 <button
                   onClick={handleSend}
-                  disabled={!input.trim() && activePendingImages.length === 0}
+                  disabled={isLoading || isProcessing || (!input.trim() && activePendingImages.length === 0)}
                   aria-label="Send message"
                   className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white transition-colors hover:bg-gray-200 disabled:bg-[#424242] disabled:text-[#8e8e8e]"
                 >
@@ -634,7 +663,7 @@ export function ChatInterface({
           {isLoading
             ? `Loading ${modelName}...`
             : needsLoad
-              ? `First ${inputLabel.toLowerCase()} will load ${modelName}`
+              ? cached ? `${modelName} · Saved on this device` : `${modelName} · ${estimate ? "≈ " + estimate + " download" : "Download size unknown"}`
               : isMobile
                 ? `Running locally via ${device?.toUpperCase() || "browser"}.`
                 : `Running locally via ${device?.toUpperCase() || "browser"}. Enter to send, Shift+Enter for new line.`}

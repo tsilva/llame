@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberLoad } from "@/lib/modelCache";
 import { createInferenceWorker } from "@/lib/createInferenceWorker";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
@@ -129,6 +130,7 @@ export function useInferenceWorker(): UseInferenceWorkerReturn {
   }, [state]);
 
   const attachWorker = useCallback((worker: WorkerLike) => {
+    const files = new Set<string>();
     worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
       if (workerRef.current !== worker) return;
 
@@ -144,6 +146,7 @@ export function useInferenceWorker(): UseInferenceWorkerReturn {
           error: null,
         }));
       } else if (response.status === "progress") {
+        files.add(response.progress.file);
         setState((current) => {
           const progress = new Map(current.progress);
           progress.set(response.progress.file, response.progress);
@@ -152,6 +155,8 @@ export function useInferenceWorker(): UseInferenceWorkerReturn {
       } else if (response.status === "progress_total") {
         setState((current) => ({ ...current, totalProgress: response.progress }));
       } else if (response.status === "loaded") {
+        void rememberLoad({ id: response.modelId, revision: response.revision }, [...files]);
+        files.clear();
         setState((current) => ({
           ...current,
           status: "loaded",
@@ -310,6 +315,7 @@ export function useInferenceWorker(): UseInferenceWorkerReturn {
 
     setState((currentState) => ({
       ...currentState,
+      status: "loading",
       progress: new Map(),
       totalProgress: null,
       error: null,

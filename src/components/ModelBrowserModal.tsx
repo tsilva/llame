@@ -1,5 +1,8 @@
 "use client";
 
+import { downloadEstimate } from "@/lib/modelCache";
+import { useDialog } from "@/hooks/useDialog";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BadgeCheck, BadgeX, ChevronDown, ExternalLink, Loader2, Search, X } from "lucide-react";
 import { getBrokenModel, getVerifiedModel } from "@/config/verifiedModels";
@@ -18,7 +21,7 @@ import { Tooltip } from "./Tooltip";
 interface ModelBrowserModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelectModel: (model: ModelSelection) => void;
+  onSelectModel: (model: ModelSelection, estimate?: string | null) => void;
   currentModelId: string;
   device: InferenceDevice;
   webgpuSupported: boolean | null;
@@ -77,10 +80,8 @@ function BrowserProfileLine({ device, webgpuSupported, profile }: {
   profile: BrowserProfile;
 }) {
   const parts = [
-    `Runtime: ${device.toUpperCase()}`,
-    webgpuSupported === null ? "WebGPU: checking" : `WebGPU: ${webgpuSupported ? "available" : "unavailable"}`,
+    webgpuSupported === null ? "Checking WebGPU" : `${device === "webgpu" ? "WebGPU" : device} ${webgpuSupported ? "available" : "unavailable"}`,
     profile.deviceMemoryGb ? `${profile.deviceMemoryGb} GB RAM hint` : "RAM hint unavailable",
-    profile.hardwareConcurrency ? `${profile.hardwareConcurrency} CPU threads` : "CPU hint unavailable",
   ];
 
   return (
@@ -148,15 +149,15 @@ function SelectControl<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <label className="min-w-[150px] flex-1 space-y-1">
-      <span className="block text-[11px] font-medium uppercase tracking-[0.16em] text-[#6f6f6f]">
+    <label className="min-w-0 flex-1 space-y-1">
+      <span className="block text-[11px] font-medium uppercase tracking-[0.16em] text-[#aaa]">
         {label}
       </span>
       <span className="relative block">
         <select
           value={value}
           onChange={(event) => onChange(event.target.value as T)}
-          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#212121] py-2.5 pl-3 pr-10 text-sm text-[#ececec] outline-none transition-colors focus:border-[#10a37f]/40"
+          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#212121] py-2.5 pl-2 pr-7 text-xs sm:text-sm text-[#ececec] outline-none transition-colors focus:border-[#10a37f]/40"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -281,22 +282,7 @@ export function ModelBrowserModal({
     return () => requestControllerRef.current?.abort();
   }, [debouncedQuery, fetchModels, isOpen, sortBy]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const dialog = useDialog(isOpen);
 
   useEffect(() => {
     if (isOpen) return;
@@ -348,16 +334,16 @@ export function ModelBrowserModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-backdrop-enter"
+    <dialog ref={dialog} onCancel={onClose} aria-labelledby="model-browser-title"
+      className="m-0 h-dvh w-screen max-h-none max-w-none text-inherit fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-backdrop-enter"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="mx-4 flex max-h-[88dvh] w-full max-w-4xl flex-col rounded-2xl border border-white/[0.08] bg-[#2f2f2f] shadow-2xl shadow-black/40 animate-modal-enter" role="dialog" aria-modal="true" aria-labelledby="model-browser-title">
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-5 py-4">
+      <div className="mx-3 flex min-w-0 max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#2f2f2f] shadow-2xl shadow-black/40 animate-modal-enter">
+        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
           <div className="space-y-1">
-            <h2 id="model-browser-title" className="text-lg font-medium text-[#ececec]">Browse Browser-Ready ONNX LLMs and VLMs</h2>
+            <h2 id="model-browser-title" className="text-lg font-medium text-[#ececec]">Choose a model</h2>
             <BrowserProfileLine device={device} webgpuSupported={webgpuSupported} profile={profile} />
           </div>
           <Tooltip label="Close model browser" align="end">
@@ -371,16 +357,17 @@ export function ModelBrowserModal({
           </Tooltip>
         </div>
 
-        <div className="border-b border-white/[0.08] px-5 py-4">
+        <div className="border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
           <div className="space-y-3">
             <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#212121] px-3.5 py-3 focus-within:border-[#10a37f]/40">
-              <Search size={18} className="text-[#6f6f6f]" />
+              <Search size={18} className="text-[#aaa]" />
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search browser-ready ONNX LLMs and VLMs"
-                className="w-full bg-transparent text-sm text-[#ececec] outline-none placeholder:text-[#6f6f6f]"
-                autoFocus
+                placeholder="Search models"
+                className="min-w-0 w-full bg-transparent text-sm text-[#ececec] outline-none placeholder:text-[#aaa]"
+                aria-label="Search models"
+                data-initial-focus
               />
             </label>
 
@@ -415,7 +402,7 @@ export function ModelBrowserModal({
           </div>
         </div>
 
-        <div ref={resultsContainerRef} className="flex-1 space-y-3 overflow-y-auto px-5 py-4 scrollbar-thin">
+        <div ref={resultsContainerRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4 scrollbar-thin">
           {initialLoading && (
             <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#212121] px-4 py-4 text-sm text-[#b4b4b4]" role="status" aria-live="polite">
               <Loader2 size={16} className="animate-spin text-[#10a37f]" />
@@ -452,7 +439,7 @@ export function ModelBrowserModal({
             const updatedLabel = formatDateLabel(model.lastModified);
             const quantizationLabel = getModelQuantizationLabel(model.id, model.isVisionModel);
             const parameterCountLabel = model.parameterCountB !== null ? `${model.parameterCountB}B` : null;
-            const downloadSizeLabel = formatDownloadSizeLabel(model.estimatedDownloadGb);
+            const downloadSizeLabel = downloadEstimate(model.id, formatDownloadSizeLabel(model.estimatedDownloadGb));
             const active = model.id === currentModelId;
             const verifiedModel = getVerifiedModel(model.id);
             const brokenModel = getBrokenModel(model.id);
@@ -499,34 +486,6 @@ export function ModelBrowserModal({
                             Broken
                           </span>
                         )}
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-medium ${compatibilityClasses(compatibility.tone)}`}>
-                          {compatibility.label}
-                        </span>
-                        <span className="rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium text-amber-200">
-                          Experimental
-                        </span>
-                        <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#d0d0d0]">
-                          {quantizationLabel}
-                        </span>
-                        {parameterCountLabel && (
-                          <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#d0d0d0]">
-                            {parameterCountLabel}
-                          </span>
-                        )}
-                        {downloadSizeLabel && (
-                          <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#d0d0d0]">
-                            {downloadSizeLabel}
-                          </span>
-                        )}
-                        <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#d0d0d0]">
-                          {interactionLabel}
-                        </span>
-                        <span
-                          className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-[#d0d0d0]"
-                          title="Chat template format"
-                        >
-                          {chatFormatLabel}
-                        </span>
                         {active && (
                           <span className="rounded-full border border-[#10a37f]/25 bg-[#10a37f]/10 px-2 py-0.5 text-[10px] font-medium text-[#7ee7c7]">
                             Current
@@ -534,7 +493,12 @@ export function ModelBrowserModal({
                         )}
                       </div>
 
-                      <p className="truncate text-[11px] text-[#6f6f6f]">{model.id}</p>
+                      <p className="text-xs leading-5 text-[#ccc]">
+                        {model.isVisionModel ? "Chat with images" : interactionLabel} · {downloadSizeLabel ? "≈ " + downloadSizeLabel : "Size unknown"}
+                      </p>
+                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${compatibilityClasses(compatibility.tone)}`}>
+                        Device fit · {compatibility.label}
+                      </span>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5 self-center">
@@ -547,41 +511,24 @@ export function ModelBrowserModal({
                           supportTier: "experimental",
                           interactionMode: model.interactionMode,
                           chatFormat: model.chatFormat,
-                        })}
+                        }, downloadSizeLabel)}
                         disabled={disabled || active}
+                        aria-label={`${active ? "Selected" : "Use model"} ${model.id}`}
                         title={active ? "Current model" : `Use ${model.name}`}
-                        className="rounded-lg bg-[#10a37f] px-2 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#14b38c] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-lg bg-[#10a37f] px-3 py-2.5 text-xs font-semibold text-[#081412] transition-colors hover:bg-[#14b38c] disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {active ? "Selected" : "Use model"}
                       </button>
                     </div>
                   </div>
 
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap gap-1 text-[10px] text-[#8e8e8e]">
-                      <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5">
-                        {model.isVisionModel ? "Vision" : "Text"}
-                      </span>
-                      {model.pipelineTag && (
-                        <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5">
-                          {model.pipelineTag}
-                        </span>
-                      )}
-                      <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5">
-                        {formatCompactNumber(model.downloads)} downloads
-                      </span>
-                      {model.likes > 0 && (
-                        <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5">
-                          {formatCompactNumber(model.likes)} likes
-                        </span>
-                      )}
-                      {updatedLabel && (
-                        <span className="rounded-full bg-white/[0.05] px-1.5 py-0.5">
-                          Updated {updatedLabel}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                  <details className="text-xs leading-5 text-[#bbb]">
+                    <summary className="cursor-pointer py-1 text-[#ccc]">Details</summary>
+                    <p className="wrap-anywhere">{model.id}</p>
+                    <p>{[parameterCountLabel, quantizationLabel, chatFormatLabel, model.pipelineTag].filter(Boolean).join(" · ")}</p>
+                    <p>{verifiedModel ? "Tested in llame. " : ""}{brokenModel?.reason ?? "Runtime support is experimental. Device fit estimates available memory."}</p>
+                    <p>{formatCompactNumber(model.downloads)} downloads · {formatCompactNumber(model.likes)} likes {updatedLabel && `· Updated ${updatedLabel}`}</p>
+                  </details>
                 </div>
               </div>
             );
@@ -599,6 +546,6 @@ export function ModelBrowserModal({
           )}
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

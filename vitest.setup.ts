@@ -36,3 +36,9 @@ if (
     value: localStorageMock,
   });
 }
+
+// jsdom does not implement modal display. Brave covers native focus containment.
+if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+}

@@ -15,12 +15,12 @@ const SHELL_POINTS = [
   {
     icon: Cpu,
     label: "WebGPU required",
-    detail: "GPU-accelerated inference in supported browsers.",
+    detail: "Use a WebGPU browser with hardware acceleration enabled.",
   },
   {
     icon: HardDrive,
-    label: "Zero backend",
-    detail: "No Python. No CUDA. No server roundtrip.",
+    label: "Reusable downloads",
+    detail: "Your browser saves model files when possible. Reopening the app may still require internet.",
   },
 ];
 
@@ -59,7 +59,7 @@ export default function Home() {
             <div className={styles.heroGrid}>
               <div className={styles.copyColumn}>
                 <p className={styles.eyebrow}>
-                  On-device ONNX via WebGPU
+                  Runs on your device
                 </p>
                 <h1 className={styles.title}>
                   {siteTagline}
@@ -76,18 +76,19 @@ export default function Home() {
                     <ChevronRight size={16} />
                   </Link>
                 </div>
+                <p className={styles.modelDescription}>Requires WebGPU · About 850 MB for the default model</p>
               </div>
 
               <div className={styles.panel}>
                 <div className={styles.readinessCard}>
                   <div className={styles.readinessLabel}>
-                    Ready state
+                    Before you start
                   </div>
                   <div className={styles.modelCard}>
                     <p className={styles.modelLabel}>Default model</p>
                     <p className={styles.modelName}>Qwen3.5 0.8B</p>
                     <p className={styles.modelDescription}>
-                      Open the full chat workspace only when you need it. This keeps the landing page fast on mobile while leaving the full local inference stack one tap away.
+                      Choose a model or continue with your last selection. You’ll see a download estimate before your first message.
                     </p>
                   </div>
                 </div>

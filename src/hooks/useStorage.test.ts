@@ -252,4 +252,23 @@ describe("useStorage", () => {
     expect(result.current.activeConversation?.recommendedDevice).toBe("webgpu");
     expect(result.current.activeConversation?.supportTier).toBe("curated");
   });
+
+  it("restores a deleted conversation including unsaved edits, images and model without a duplicate draft", async () => {
+    const { result } = renderHook(() => useStorage());
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    act(() => { result.current.createConversation("Xenova/distilgpt2"); });
+    const conversation = {
+      ...result.current.activeConversation!,
+      title: "Test conversation",
+      messages: [{ id: "m", role: "user" as const, content: "Hello", images: ["data:image/png;base64,AA=="] }],
+    };
+    act(() => result.current.updateConversation(conversation));
+    await act(async () => { await result.current.deleteConversation(conversation.id); });
+    expect(result.current.recentlyDeleted).toEqual([conversation]);
+    await act(async () => { await result.current.undoDelete(conversation.id); });
+    expect(result.current.activeConversation).toEqual(conversation);
+    expect(await loadConversation(conversation.id)).toEqual(conversation);
+    expect(result.current.index.map(item => item.id)).toEqual([conversation.id]);
+    expect(result.current.recentlyDeleted).toEqual([]);
+  });
 });

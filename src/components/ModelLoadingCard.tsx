@@ -9,6 +9,8 @@ interface ModelLoadingCardProps {
   totalProgress: TotalProgressInfo | null;
   message: string;
   modelName: string;
+  onCancel?: () => void;
+  cached?: boolean;
 }
 
 export function ModelLoadingCard({
@@ -16,6 +18,8 @@ export function ModelLoadingCard({
   totalProgress,
   message,
   modelName,
+  onCancel,
+  cached,
 }: ModelLoadingCardProps) {
   const [showDetails, setShowDetails] = useState(false);
   const entries = Array.from(progress.values());
@@ -30,6 +34,7 @@ export function ModelLoadingCard({
   const totalBytes = hasOverallProgress ? totalProgress.total : 0;
   const overallPercent = hasOverallProgress ? clampPercent((loadedBytes / totalBytes) * 100) : 0;
 
+  const preparing = cached || /warm/i.test(message) || (hasOverallProgress && loadedBytes >= totalBytes && entries.some(entry => entry.file.includes(".onnx")));
   const displayModelName = modelName.split("/").pop() || modelName;
 
   return (
@@ -45,20 +50,21 @@ export function ModelLoadingCard({
           <div className="flex items-center gap-2 mb-3">
             <Loader2 size={16} className="text-[#10a37f] animate-spin" />
             <span className="text-sm font-medium text-[#ececec]">
-              Loading {displayModelName}
+              {preparing ? "Preparing model" : "Loading"} · {displayModelName}
             </span>
+            {onCancel && <button className="ml-auto rounded-lg border border-white/20 px-3 py-2 text-sm text-white hover:bg-white/10" onClick={onCancel}>Cancel</button>}
           </div>
 
           {/* Message */}
-          <div className="text-xs text-[#8e8e8e] mb-3">{message}</div>
+          <div className="text-xs text-[#8e8e8e] mb-3">{preparing ? "Getting ready to respond on your device…" : message}</div>
 
-          {entries.length > 0 && (
+          {!preparing && entries.length > 0 && (
             <>
               {/* Overall progress */}
               {hasOverallProgress && (
                 <div className="mb-3">
                   <div className="mb-1 flex justify-between text-xs text-[#8e8e8e]">
-                    <span>Overall</span>
+                    <span>Download</span>
                     <span>{overallPercent.toFixed(0)}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/5">
@@ -119,7 +125,7 @@ export function ModelLoadingCard({
             </>
           )}
 
-          {entries.length === 0 && (
+          {!preparing && entries.length === 0 && (
             <div className="flex items-center gap-2 text-xs text-[#8e8e8e]">
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#10a37f] border-t-transparent" />
               <span>Preparing download...</span>

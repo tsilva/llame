@@ -87,6 +87,14 @@ export function useStorage() {
     conversationCount: 0,
   });
   const [storageError, setStorageError] = useState<StorageErrorState | null>(null);
+  const [recentlyDeleted, setRecentlyDeleted] = useState<Conversation[]>([]);
+  const replacements = useRef(new Map<string, string>());
+  const expiryTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = expiryTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
   const [ready, setReady] = useState(false);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -129,8 +137,10 @@ export function useStorage() {
           ? null
           : current
       ));
+      return true;
     } catch (error) {
       reportStorageError(error as StorageErrorState);
+      return false;
     }
   }, [refreshStats, reportStorageError]);
 
@@ -316,8 +326,46 @@ export function useStorage() {
     }, 300);
   }, [persistConversation]);
 
-  const deleteConversation = useCallback((id: string) => {
+  const forgetDeleted = useCallback((id: string) => {
+    clearTimeout(expiryTimers.current.get(id));
+    expiryTimers.current.delete(id);
+    replacements.current.delete(id);
+    setRecentlyDeleted(items => items.filter(item => item.id !== id));
+  }, []);
+
+  const undoDelete = useCallback(async (id: string, reopen = true) => {
+    const conversation = recentlyDeleted.find(item => item.id === id);
+    if (!conversation) return;
+    const replacement = replacements.current.get(id);
+    await flushPendingSave();
+    const restored = await persistConversation(conversation);
+    if (!restored) return;
+    forgetDeleted(id);
+    if (reopen && replacement && replacement === activeConversationIdRef.current && isEmptyDraftConversation(activeConversation)) {
+      setIndex(items => items.filter(item => item.id !== replacement));
+      void storage.deleteConversation(replacement).catch(error => reportStorageError(error as StorageErrorState));
+      setActiveConvState(conversation);
+      setActiveIdState(id);
+      storage.setPersistedActiveConversationId(id);
+    }
+  }, [recentlyDeleted, forgetDeleted, flushPendingSave, persistConversation, activeConversation, reportStorageError]);
+
+  const deleteConversation = useCallback(async (id: string) => {
+    let snapshot = pendingConvRef.current?.id === id ? pendingConvRef.current :
+      activeConversation?.id === id ? activeConversation : null;
+    if (!snapshot) {
+      try {
+        snapshot = await storage.loadConversation(id);
+      } catch (error) {
+        reportStorageError(error as StorageErrorState);
+        return;
+      }
+    }
+    if (!snapshot) return;
     const isActiveConversation = activeConversationIdRef.current === id;
+    const deleted = snapshot;
+    setRecentlyDeleted(items => [...items, deleted]);
+    expiryTimers.current.set(id, setTimeout(() => forgetDeleted(id), 10000));
 
     if (pendingConvRef.current?.id === id) {
       pendingConvRef.current = null;
@@ -338,6 +386,7 @@ export function useStorage() {
         ? nextIndex.filter((item) => !draftIdsToDeleteSet.has(item.id))
         : nextIndex;
       const replacementConversation = createConversationRecord(getConversationSelection(activeConversation));
+      replacements.current.set(id, replacementConversation.id);
       nextIndexWithoutDrafts.push(storage.buildMeta(replacementConversation));
       setActiveIdState(replacementConversation.id);
       setActiveConvState(replacementConversation);
@@ -360,7 +409,7 @@ export function useStorage() {
     void storage.deleteConversation(id).catch((error) => {
       reportStorageError(error as StorageErrorState);
     });
-  }, [activeConversation, persistConversation, refreshStats, reportStorageError]);
+  }, [activeConversation, persistConversation, refreshStats, reportStorageError, forgetDeleted]);
 
   const clearOldChats = useCallback(async () => {
     const activeId = activeConversationIdRef.current;
@@ -385,6 +434,10 @@ export function useStorage() {
     try {
       await flushPendingSave();
       await storage.clearAllConversations();
+      expiryTimers.current.forEach(clearTimeout);
+      expiryTimers.current.clear();
+      replacements.current.clear();
+      setRecentlyDeleted([]);
       const newConversation = createConversationRecord(getConversationSelection(activeConversation));
       await storage.saveConversation(newConversation);
       const nextIndex = [storage.buildMeta(newConversation)];
@@ -423,6 +476,9 @@ export function useStorage() {
     createConversation,
     updateConversation,
     deleteConversation,
+    recentlyDeleted,
+    undoDelete,
+    refreshStorageStats: () => void refreshStats(indexRef.current),
     clearOldChats,
     clearAllChats,
     storageStats,

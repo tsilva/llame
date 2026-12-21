@@ -121,7 +121,7 @@ export function Sidebar({
                 <span className="flex-shrink-0 text-[11px] text-[#9f9f9f]">
                   {formatDate(conv.updatedAt)}
                 </span>
-                <div className="flex w-6 flex-shrink-0 justify-end">
+                <div className="flex w-9 flex-shrink-0 justify-end">
                   {conv.messageCount > 0 && (
                     <button
                       onClick={(e) => {
@@ -129,7 +129,7 @@ export function Sidebar({
                         onDeleteConversation(conv.id);
                       }}
                       disabled={isGenerating}
-                      className="cursor-pointer rounded p-1 text-[#8e8e8e] opacity-25 transition-all hover:opacity-100 hover:text-red-400 focus-visible:opacity-100 focus-visible:text-red-400 disabled:cursor-not-allowed disabled:opacity-50 md:opacity-20 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+                      className="cursor-pointer rounded p-2 text-[#bbb] opacity-80 transition-all hover:opacity-100 hover:text-red-400 focus-visible:opacity-100 focus-visible:text-red-400 disabled:cursor-not-allowed disabled:opacity-50 md:opacity-70 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                       title="Delete conversation"
                       aria-label={`Delete conversation ${conv.title}`}
                     >
@@ -178,6 +178,7 @@ export function Sidebar({
       </div>
 
       <div
+        inert={!isOpen || undefined}
         className="hidden flex-shrink-0 overflow-hidden bg-[#171717] transition-all duration-300 md:block"
         style={{ width: isOpen ? 260 : 0 }}
       >

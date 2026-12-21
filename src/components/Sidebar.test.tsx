@@ -68,7 +68,7 @@ describe("Sidebar", () => {
     expect(screen.getAllByLabelText("Delete conversation Hello world")).not.toHaveLength(0);
   });
 
-  it("keeps the delete button faint until hover or focus", () => {
+  it("keeps the delete button visible on touchscreens and highlights it on hover", () => {
     renderSidebar([
       buildConversation({
         id: "conv-3",
@@ -79,8 +79,8 @@ describe("Sidebar", () => {
 
     expect(screen.getAllByLabelText("Delete conversation Touch chat")[0]).toHaveClass(
       "cursor-pointer",
-      "opacity-25",
-      "md:opacity-20",
+      "opacity-80",
+      "md:opacity-70",
       "md:group-hover:opacity-100",
     );
   });

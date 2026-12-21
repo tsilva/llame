@@ -29,6 +29,10 @@ describe("SettingsModal", () => {
 
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeInTheDocument();
     expect(document.body.style.overflow).toBe("hidden");
+    expect(screen.getByRole("button", { name: "Close settings" })).toHaveFocus();
+    for (const name of ["Max tokens", "Temperature", "Top P", "Min P", "Top K", "Repetition penalty"]) {
+      expect(screen.getByRole("slider", { name })).toHaveAccessibleDescription();
+    }
 
     rerender(
       <SettingsModal

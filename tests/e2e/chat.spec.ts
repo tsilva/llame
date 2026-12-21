@@ -105,20 +105,20 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("sends a prompt and restores the same conversation after reload", async ({ page }) => {
-  await page.goto("/");
+test("sends a prompt and restores the same conversation when reopening chat", async ({ page }) => {
+  await page.goto("/chat");
   await page.getByRole("button", { name: "Explain quantum computing in simple terms" }).click();
+  await page.getByRole("button", { name: "Download and send" }).click();
 
   await expect(page.getByText("Mock reply")).toBeVisible();
-  await page.reload();
+  await page.goto("/chat");
 
-  await expect(page.getByText("Explain quantum computing in simple terms")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Explain quantum computing in simple terms")).toBeVisible();
   await expect(page.getByText("Mock reply")).toBeVisible();
 });
 
 test("attaches and removes an image before sending", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Explain quantum computing in simple terms" }).click();
+  await page.goto("/chat");
   await expect(page.getByRole("button", { name: "Upload images" })).toBeEnabled();
 
   await page.locator('input[type="file"]').setInputFiles(assetPath);
@@ -128,7 +128,7 @@ test("attaches and removes an image before sending", async ({ page }) => {
 });
 
 test("switches model presets and handles a stop action", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/chat");
 
   await page.getByRole("button", { name: /Qwen3\.5 0\.8B/i }).click();
   await page.getByRole("menuitemradio", { name: /Qwen3\.5 2B/i }).click();
@@ -136,14 +136,16 @@ test("switches model presets and handles a stop action", async ({ page }) => {
   const textarea = page.locator("textarea");
   await textarea.fill("slow reply");
   await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByRole("button", { name: "Download and send" }).click();
   await expect(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
   await page.getByRole("button", { name: "Stop generation" }).click();
   await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
 });
 
-test("does not persist an empty assistant draft after stopping and reloading", async ({ page }) => {
-  await page.goto("/");
+test("does not persist an empty assistant draft after stopping and reopening chat", async ({ page }) => {
+  await page.goto("/chat");
   await page.getByRole("button", { name: "Explain quantum computing in simple terms" }).click();
+  await page.getByRole("button", { name: "Download and send" }).click();
   await expect(page.getByText("Mock reply")).toBeVisible();
 
   const textarea = page.locator("textarea");
@@ -179,7 +181,7 @@ test("does not persist an empty assistant draft after stopping and reloading", a
     { role: "user", content: "slow reply" },
   ]);
 
-  await page.reload();
-  await expect(page.getByText("slow reply")).toBeVisible();
+  await page.goto("/chat");
+  await expect(page.getByRole("main").getByText("slow reply")).toBeVisible();
   await expect(page.getByText("Mock reply")).toHaveCount(1);
 });

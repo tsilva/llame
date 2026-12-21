@@ -18,8 +18,8 @@ LLAME runs language and vision models in your browser with WebGPU. The model run
 ## Try it
 
 1. [Open LLAME](https://llame.tsilva.eu) in a browser with WebGPU support.
-2. Select a verified chat model and wait for the model files to download from Hugging Face.
-3. Ask a short question. When the reply appears, turn on the tokenization view to see how the model divides your text into tokens.
+2. Start with the recommended Qwen3.5 0.8B model. Ask a question or choose an example.
+3. Review the download estimate (about 850 MB for the default model) and select **Download and send**. Your reply appears as the model generates it. The browser can reuse saved model files on later visits.
 
 Base models such as GPT-2 continue your prompt as plain text. Choose a chat model for a conversation.
 

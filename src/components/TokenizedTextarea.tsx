@@ -14,6 +14,7 @@ interface TokenizedTextareaProps {
   onChange: (value: string) => void;
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
   placeholder: string;
+  readOnly?: boolean;
   tokens?: TokenizedToken[];
   enabled: boolean;
 }
@@ -24,6 +25,7 @@ export function TokenizedTextarea({
   onChange,
   onKeyDown,
   placeholder,
+  readOnly,
   tokens,
   enabled,
 }: TokenizedTextareaProps) {
@@ -38,10 +40,10 @@ export function TokenizedTextarea({
   };
 
   return (
-    <div className="relative flex-1 self-center">
+    <div className="relative min-w-0 flex-1 self-center">
       {showOverlay && (
         <div
-          className="pointer-events-none absolute inset-0 max-h-[200px] overflow-hidden py-1 text-sm leading-6 text-[#ececec]"
+          className="pointer-events-none absolute inset-0 max-h-[min(200px,24dvh)] overflow-hidden py-1 text-sm leading-6 text-[#ececec]"
           aria-hidden="true"
         >
           <TokenizedText text={value} tokens={tokens} />
@@ -49,13 +51,15 @@ export function TokenizedTextarea({
       )}
       <textarea
         ref={textareaRef}
+        readOnly={readOnly}
+        aria-label={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
         onScroll={handleScroll}
         placeholder={placeholder}
         rows={1}
-        className={`max-h-[200px] w-full resize-none bg-transparent py-1 text-left text-sm leading-6 outline-none placeholder-[#8e8e8e] ${
+        className={`max-h-[min(200px,24dvh)] w-full resize-none bg-transparent py-1 text-left text-sm leading-6 outline-none placeholder-[#8e8e8e] ${
           showOverlay ? "text-transparent caret-[#ececec]" : "text-[#ececec]"
         }`}
       />

@@ -31,7 +31,9 @@ import { ChatInterface } from "@/components/ChatInterface";
 import { ModelSelector } from "@/components/ModelSelector";
 import { Sidebar } from "@/components/Sidebar";
 import { Tooltip } from "@/components/Tooltip";
-import { PanelLeft, Github, X, Code2, ScanText } from "lucide-react";
+import { DownloadDialog } from "./DownloadDialog";
+import { downloadEstimate, isCached } from "@/lib/modelCache";
+import { Ellipsis, PanelLeft, Github, X, Code2, ScanText } from "lucide-react";
 
 const SettingsModal = dynamic(
   () => import("@/components/SettingsModal").then((mod) => mod.SettingsModal),
@@ -45,6 +47,8 @@ interface PendingGeneration {
   model: ModelSelection;
   device: InferenceDevice;
   reuseLastAssistant?: boolean;
+  draft?: Conversation;
+  onSent?: () => void;
 }
 
 const LAST_SELECTED_MODEL_KEY = "llame-last-selected-model";
@@ -176,7 +180,11 @@ export default function HomeApp({
   const routeModelId = initialModelId ?? clientRouteModelId;
   const routeForceNewChat = forceNewChat || clientRouteModelId !== null;
   const initialRouteModel = useMemo(
-    () => routeModelId ? getModelSelection(routeModelId) : null,
+    () => {
+      if (!routeModelId) return null;
+      const saved = loadLastSelectedModel();
+      return saved?.id === routeModelId ? saved : getModelSelection(routeModelId);
+    },
     [routeModelId],
   );
   const initialRouteModelKey = initialRouteModel
@@ -361,9 +369,10 @@ export default function HomeApp({
     if (worker.loadedDevice !== pendingGeneration.device) return;
     if (storage.activeConversation?.id !== pendingGeneration.conversationId) return;
 
-    const conversation = storage.activeConversation;
+    const conversation = pendingGeneration.draft ?? storage.activeConversation;
     if (!conversation) return;
 
+    pendingGeneration.onSent?.();
     setPendingGeneration(null);
 
     const lastMessage = conversation.messages[conversation.messages.length - 1];
@@ -477,6 +486,21 @@ export default function HomeApp({
     () => buildModelSelectionFromConversation(storage.activeConversation),
     [storage.activeConversation],
   );
+
+  const [estimates, setEstimates] = useState<Record<string, string>>({});
+  const [download, setDownload] = useState<{ model: ModelSelection; start: () => void } | null>(null);
+  const [cachedKey, setCachedKey] = useState("");
+  const activeKey = getModelSelectionKey(activeModel);
+  const cached = cachedKey === activeKey;
+  const estimate = downloadEstimate(activeModel.id, estimates[activeModel.id]);
+  const { id, revision } = activeModel;
+  useEffect(() => {
+    let current = true;
+    void isCached({ id, revision }).then(found => {
+      if (current) setCachedKey(found ? activeKey : "");
+    });
+    return () => { current = false; };
+  }, [activeKey, id, revision, worker.loadedModel, settingsOpen]);
 
   const applyVerifiedParamsForModel = useCallback((model: ModelSelection) => {
     appliedVerifiedParamsModelKeyRef.current = getModelSelectionKey(model);
@@ -602,7 +626,7 @@ export default function HomeApp({
     storage.deleteConversation(id);
   }, [storage]);
 
-  const handleSend = useCallback(async (content: string, images?: string[]) => {
+  const handleSend = useCallback((content: string, images?: string[], onSent?: () => void) => {
     let conversation = storage.activeConversation;
     if (!conversation) {
       conversation = createNewConversation();
@@ -634,7 +658,6 @@ export default function HomeApp({
       modelInteractionMode: activeModel.interactionMode ?? null,
       modelChatFormat: activeModel.chatFormat ?? null,
     };
-    updateActiveConversation(updatedConversation);
     setDismissedWorkerErrorKey(null);
     trackProductEvent("generation_start", {
       model_id: updatedConversation.modelId,
@@ -654,11 +677,14 @@ export default function HomeApp({
         conversationId: updatedConversation.id,
         model: activeModel,
         device,
+        draft: updatedConversation,
+        onSent,
       });
       worker.loadModel(activeModel, device);
       return;
     }
 
+    onSent?.();
     const messages = [...updatedMessages, createAssistantMessage()];
     streamingContentRef.current = "";
     streamingThinkingRef.current = "";
@@ -713,8 +739,6 @@ export default function HomeApp({
       modelInteractionMode: activeModel.interactionMode ?? null,
       modelChatFormat: activeModel.chatFormat ?? null,
     };
-    updateActiveConversation(updatedConversation);
-
     trackProductEvent("generation_regenerate_start", {
       model_id: updatedConversation.modelId,
       model_revision: updatedConversation.modelRevision,
@@ -738,6 +762,7 @@ export default function HomeApp({
       return;
     }
 
+    updateActiveConversation(updatedConversation);
     worker.generate(getGeneratableMessages(messages), params);
   }, [activeModel, device, params, storage, updateActiveConversation, worker]);
 
@@ -859,17 +884,22 @@ export default function HomeApp({
   const fallbackToDefaultModel = useCallback(() => {
     const fallbackModel = getModelSelection(DEFAULT_MODEL);
     handleModelChange(fallbackModel);
-    setPendingGeneration((current) => (
-      current
-        ? { ...current, model: fallbackModel, device }
-        : current
-    ));
+    if (pendingGeneration) {
+      setPendingGeneration({
+        ...pendingGeneration, model: fallbackModel, device,
+        draft: pendingGeneration.draft && {
+          ...pendingGeneration.draft, modelId: fallbackModel.id, modelRevision: fallbackModel.revision,
+          modelSupportsImages: fallbackModel.supportsImages, modelInteractionMode: "chat",
+          modelChatFormat: fallbackModel.chatFormat, supportTier: fallbackModel.supportTier,
+        },
+      });
+    }
     worker.loadModel(fallbackModel, device);
     trackProductEvent("recovery_fallback_default_model", {
       model_id: fallbackModel.id,
       device,
     });
-  }, [device, handleModelChange, worker]);
+  }, [device, handleModelChange, pendingGeneration, worker]);
 
   const retryLastPrompt = useCallback(() => {
     if (!storage.activeConversation) return;
@@ -893,11 +923,30 @@ export default function HomeApp({
   const isLoading = worker.status === "loading";
   const isProcessing = worker.status === "processing";
   const isGenerating = worker.status === "generating";
-  const isModelLoaded = worker.status === "loaded" || worker.status === "generating";
+
   const canRequestTokenization = worker.status === "loaded";
   const loadedActiveModel =
     worker.loadedModel === activeModel.id &&
     (worker.loadedRevision ?? null) === (activeModel.revision ?? null);
+  const isModelLoaded = loadedActiveModel && worker.loadedDevice === device &&
+    (worker.status === "loaded" || isGenerating || isProcessing);
+  function withModel(start: () => void, model = activeModel) {
+    if (download || isLoading || isProcessing || isGenerating) return;
+    if (model === activeModel && isModelLoaded) return start();
+    if (model === activeModel && !cached) return setDownload({ model, start });
+
+    // Recheck before reusing a cache that may have been cleared in another tab.
+    const conversation = storage.activeConversation;
+    void isCached(model).then(found => {
+      if (activeConversationRef.current !== conversation) return;
+      if (found) start();
+      else {
+        if (model === activeModel) setCachedKey("");
+        setDownload({ model, start });
+      }
+    });
+  }
+
   const activeInteractionMode: ModelInteractionMode = loadedActiveModel
     ? worker.loadedInteractionMode ?? activeModel.interactionMode ?? getModelInteractionMode({
         modelId: activeModel.id,
@@ -927,17 +976,29 @@ export default function HomeApp({
         onNewChat={() => {
           createNewConversation();
         }}
-        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenSettings={() => {
+          storage.refreshStorageStats();
+          setSettingsOpen(true);
+        }}
         onClearAllChats={() => {
-          void storage.clearAllChats();
+          if (window.confirm("Delete all conversations and images? This cannot be undone.")) void storage.clearAllChats();
         }}
         conversations={storage.index}
         activeConversationId={storage.activeConversationId}
         onSwitchConversation={handleSwitchConversation}
         onDeleteConversation={deleteConversation}
         isLoading={isLoading}
-        isGenerating={isGenerating}
+        isGenerating={isGenerating || isProcessing || isLoading}
       />
+
+      <div role="status" className="fixed inset-x-3 top-16 z-[60] mx-auto flex max-w-sm flex-col gap-2 pointer-events-none">
+        {storage.recentlyDeleted?.map(item => (
+          <div key={item.id} className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#333] px-4 py-2 text-sm text-white shadow-xl">
+            <span className="truncate">Deleted “{item.title}”</span>
+            <button className="p-2 font-semibold text-[#62d7b4]" onClick={() => void storage.undoDelete(item.id, !isLoading && !isGenerating && !isProcessing)}>Undo</button>
+          </div>
+        ))}
+      </div>
 
       <main className="relative flex flex-1 flex-col overflow-hidden">
         <div className="flex items-center gap-2 px-3 py-2">
@@ -954,8 +1015,8 @@ export default function HomeApp({
             </Tooltip>
           )}
           <ModelSelector
-            loadedModel={worker.loadedModel}
-            loadedPrecision={worker.loadedPrecision}
+            loadedModel={loadedActiveModel ? worker.loadedModel : null}
+            loadedPrecision={loadedActiveModel ? worker.loadedPrecision : null}
             device={device}
             webgpuSupported={webgpuSupported}
             isLoading={isLoading}
@@ -965,7 +1026,39 @@ export default function HomeApp({
             onOpenModelBrowser={() => setModelBrowserOpen(true)}
             isGenerating={isGenerating}
           />
-          <div className="ml-auto flex items-center gap-2">
+          <details className="relative ml-auto shrink-0 lg:hidden"
+            onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+            onBlur={event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+            }}>
+            <summary aria-label="More options" className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl text-[#ddd] hover:bg-white/10">
+              <Ellipsis size={22} />
+            </summary>
+            <div className="absolute right-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-xl border border-white/10 bg-[#303030] p-2 text-sm text-[#eee] shadow-xl">
+              <p className="border-b border-white/10 px-3 py-2 text-xs text-[#bbb]">
+                {activeInteractionMode === "completion" ? "Completion" : "Chat"} · {webgpuSupported === false ? "WebGPU unavailable" : "WebGPU"}
+                {loadedActiveModel && worker.loadedPrecision && ` · ${worker.loadedPrecision}`}
+                {isGenerating && worker.tps > 0 && ` · ${worker.tps.toFixed(1)} t/s`}
+              </p>
+              <button className="flex w-full items-center gap-3 rounded-lg p-3 hover:bg-white/10 disabled:opacity-60" disabled={!isModelLoaded}
+                aria-pressed={showTokenization} onClick={() => setShowTokenization(!showTokenization)}>
+                <ScanText size={17} />{showTokenization ? "Hide tokens" : "Show tokens"}
+              </button>
+              <button className="flex w-full items-center gap-3 rounded-lg p-3 hover:bg-white/10"
+                aria-pressed={showRawConversation} onClick={() => setShowRawConversation(!showRawConversation)}>
+                <Code2 size={17} />{showRawConversation ? "Show formatted chat" : "Show raw conversation"}
+              </button>
+              <a className="flex items-center gap-3 rounded-lg p-3 hover:bg-white/10" href="https://github.com/tsilva/llame" target="_blank" rel="noopener noreferrer">
+                <Github size={17} />GitHub repository
+              </a>
+            </div>
+          </details>
+          <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
             {isGenerating && worker.tps > 0 && (
               <span className="text-xs font-mono text-[#8e8e8e]" aria-live="polite">
                 {worker.tps.toFixed(1)} t/s
@@ -1037,7 +1130,9 @@ export default function HomeApp({
               </p>
               <div className="flex flex-wrap gap-2">
                 <button
-                  onClick={() => void storage.clearOldChats()}
+                  onClick={() => {
+                    if (window.confirm("Delete all other conversations and images? This cannot be undone.")) void storage.clearOldChats();
+                  }}
                   title="Clear older chats"
                   className="rounded-lg bg-red-500/15 px-3 py-1.5 text-sm text-red-100 transition-colors hover:bg-red-500/25"
                 >
@@ -1080,7 +1175,7 @@ export default function HomeApp({
               <div className="flex flex-wrap gap-2">
                 {visibleWorkerError.code === "NETWORK_ERROR" && (
                   <button
-                    onClick={retryLoad}
+                    onClick={() => withModel(retryLoad)}
                     className="rounded-lg bg-red-500/15 px-3 py-1.5 text-sm text-red-100 transition-colors hover:bg-red-500/25"
                   >
                     Retry
@@ -1088,7 +1183,7 @@ export default function HomeApp({
                 )}
                 {(visibleWorkerError.code === "MODEL_ARTIFACT_ERROR" || visibleWorkerError.code === "UNSUPPORTED_MODEL") && (
                   <button
-                    onClick={fallbackToDefaultModel}
+                    onClick={() => withModel(fallbackToDefaultModel, getModelSelection(DEFAULT_MODEL))}
                     className="rounded-lg bg-red-500/15 px-3 py-1.5 text-sm text-red-100 transition-colors hover:bg-red-500/25"
                   >
                     Switch to default model
@@ -1096,7 +1191,7 @@ export default function HomeApp({
                 )}
                 {visibleWorkerError.stage === "generate" && (
                   <button
-                    onClick={retryLastPrompt}
+                    onClick={() => withModel(retryLastPrompt)}
                     className="rounded-lg bg-red-500/15 px-3 py-1.5 text-sm text-red-100 transition-colors hover:bg-red-500/25"
                   >
                     Reset worker and retry
@@ -1130,7 +1225,18 @@ export default function HomeApp({
           loadingProgress={worker.progress}
           loadingTotalProgress={worker.totalProgress}
           loadingMessage={worker.loadingMessage}
-          onSend={handleSend}
+          onSend={(text, images, onSent) => withModel(() => handleSend(text, images, onSent))}
+          onDraftEdit={visibleWorkerError && pendingGeneration?.draft ? () => {
+            setPendingGeneration(null);
+            setDismissedWorkerErrorKey(currentWorkerErrorKey);
+          } : undefined}
+          onSwitchToChat={() => handleModelChange(getModelSelection(DEFAULT_MODEL))}
+          onCancelLoad={() => {
+            setPendingGeneration(null);
+            worker.reset();
+          }}
+          cached={cached}
+          estimate={estimate}
           onStop={handleStop}
           tps={worker.tps}
           numTokens={worker.numTokens}
@@ -1147,11 +1253,23 @@ export default function HomeApp({
           showTokenization={showTokenization && isModelLoaded}
           canRequestTokenization={canRequestTokenization}
           tokenize={worker.tokenize}
-          onRegenerateLastAssistant={handleRegenerateLastAssistant}
+          onRegenerateLastAssistant={() => withModel(handleRegenerateLastAssistant)}
           onDeleteLastMessage={handleDeleteLastMessage}
           onEditLastMessage={handleEditLastMessage}
         />
       </main>
+
+      {download && (
+        <DownloadDialog
+          modelId={download.model.id}
+          size={downloadEstimate(download.model.id, estimates[download.model.id])}
+          onCancel={() => setDownload(null)}
+          onConfirm={() => {
+            setDownload(null);
+            download.start();
+          }}
+        />
+      )}
 
       <SettingsModal
         isOpen={settingsOpen}
@@ -1160,13 +1278,20 @@ export default function HomeApp({
         onChange={setParams}
         defaultParams={getDefaultParamsForModel(activeModel)}
         storageStats={storage.storageStats}
-        isGenerating={isGenerating}
+        chatBytes={storage.index.reduce((total, item) => total + item.sizeBytes, 0)}
+        onRemoveModel={(removed) => {
+          if (worker.loadedModel === removed) worker.reset();
+          if (activeModel.id === removed) setCachedKey("");
+          storage.refreshStorageStats();
+        }}
+        isGenerating={isGenerating || isLoading || isProcessing}
       />
 
       <ModelBrowserModal
         isOpen={modelBrowserOpen}
         onClose={() => setModelBrowserOpen(false)}
-        onSelectModel={(selection) => {
+        onSelectModel={(selection, size) => {
+          if (size) setEstimates(current => ({ ...current, [selection.id]: size }));
           handleModelChange(selection);
           setModelBrowserOpen(false);
         }}

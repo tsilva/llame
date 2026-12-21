@@ -38,6 +38,16 @@ The sitemap lists the homepage and model chat pages. Preset and verified model p
 - Conversations, including uploaded images, are stored in IndexedDB, with `llame-` localStorage keys for settings and migration state.
 - Vercel serves the static export with COOP/COEP and CSP headers for browser inference. GitHub Actions publishes versioned public assets to R2. See the [release checklist](../RELEASE_CHECKLIST.md) for verification and rollback.
 
+## First use and storage
+
+Choose a preset or search **More models**. Device fit is a memory estimate. A verified model has been tested in LLAME, but it may still be experimental on other hardware. Approximate sizes depend on the model revision and precision. When the size is unavailable, the app warns before starting the download.
+
+Type a prompt, pick a starter or attach an image with a compatible chat model. **Try a sample book page** uses the bundled image. Cancelling the confirmation or the transfer keeps the draft in the current chat. Completed files can be reused by the browser. Downloading a model does not guarantee offline access to the site or model metadata.
+
+Open **Settings** to review chat usage, remove one model revision or clean up incomplete files. Removing a model leaves conversations and their images intact. Individual chat deletion offers **Undo** for ten seconds in the same tab. Clearing all history requires confirmation.
+
+On small screens, **More options** contains tokenization, raw conversation view and runtime information. Expand **Generation details** under a response to see performance and the stop reason.
+
 ## Architecture
 
 ![llame architecture diagram](../architecture.png)

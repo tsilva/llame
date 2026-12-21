@@ -26,16 +26,19 @@ vi.mock("@/lib/telemetry", () => ({
 vi.mock("@/components/ChatInterface", () => ({
   ChatInterface: ({
     onSend,
+    onCancelLoad,
     onRegenerateLastAssistant,
     onDeleteLastMessage,
     onEditLastMessage,
   }: {
     onSend: (content: string) => void;
+    onCancelLoad: () => void;
     onRegenerateLastAssistant: () => void;
     onDeleteLastMessage: () => void;
     onEditLastMessage: (content: string) => void;
   }) => (
     <div data-testid="chat-interface">
+      <button data-testid="cancel-load" onClick={onCancelLoad}>Cancel load</button>
       <button data-testid="send-message" onClick={() => onSend("Once upon a time")}>
         Send
       </button>
@@ -993,5 +996,32 @@ describe("HomeApp", () => {
       ],
     }));
     expect(flushPendingSave).toHaveBeenCalled();
+  });
+
+  it("asks before the first transfer and cancels without saving a partial message", async () => {
+    const conversation = buildConversation();
+    const updateConversation = vi.fn();
+    mockedUseStorage.mockReturnValue({
+      activeConversation: conversation, activeConversationId: conversation.id,
+      index: [buildConversationMeta(conversation)], ready: true, updateConversation,
+      storageStats: { usedBytes: 0, quotaBytes: 1024, conversationCount: 1 },
+    } as ReturnType<typeof useStorage>);
+    const worker = mockedUseInferenceWorker();
+    const view = render(<HomeApp />);
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId("send-message"));
+    expect(worker.loadModel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(worker.loadModel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("send-message"));
+    fireEvent.click(screen.getByRole("button", { name: "Download and send" }));
+    expect(worker.loadModel).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId("cancel-load"));
+    expect(worker.reset).toHaveBeenCalled();
+    mockedUseInferenceWorker.mockReturnValue({ ...worker, status: "loaded",
+      loadedModel: conversation.modelId, loadedRevision: conversation.modelRevision, loadedDevice: "webgpu" });
+    view.rerender(<HomeApp />);
+    expect(updateConversation).not.toHaveBeenCalled();
+    expect(worker.generate).not.toHaveBeenCalled();
   });
 });

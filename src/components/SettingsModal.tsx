@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
+import { useDialog } from "@/hooks/useDialog";
+
+import { useId } from "react";
 import { GenerationParams, StorageStats } from "@/types";
 import { PARAM_RANGES, SLIDER_CONFIGS } from "@/lib/constants";
 import { X, Cpu, RotateCcw, HardDrive } from "lucide-react";
+import { ModelStorage } from "./ModelStorage";
 import { Tooltip } from "./Tooltip";
 
 interface SettingsModalProps {
@@ -14,6 +17,8 @@ interface SettingsModalProps {
   defaultParams: GenerationParams;
   storageStats: StorageStats;
   isGenerating: boolean;
+  chatBytes?: number;
+  onRemoveModel?: (id: string) => void;
 }
 
 function SectionHeader({
@@ -34,6 +39,15 @@ function SectionHeader({
   );
 }
 
+const explanations: Record<string, string> = {
+  "Max tokens": "Limit the length of each reply.",
+  Temperature: "Higher values make wording more varied.",
+  "Top P": "Keep the most likely choices up to this combined probability.",
+  "Min P": "Exclude choices below this fraction of the best probability.",
+  "Top K": "Choose from at most this many likely next tokens.",
+  "Repetition penalty": "Values above 1 discourage repeating earlier text.",
+};
+
 function Slider({
   label,
   value,
@@ -51,18 +65,21 @@ function Slider({
   onChange: (v: number) => void;
   disabled?: boolean;
 }) {
+  const id = useId();
   const fill = ((value - min) / (max - min)) * 100;
   return (
     <div className={`group space-y-2 ${disabled ? 'opacity-50' : ''}`}>
       <div className="flex justify-between text-sm">
-        <span className={`text-[#8e8e8e] transition-colors duration-150 ${disabled ? '' : 'group-hover:text-[#b4b4b4]'}`}>
+        <label htmlFor={id} className={`text-[#ccc] transition-colors duration-150 ${disabled ? '' : 'group-hover:text-[#b4b4b4]'}`}>
           {label}
-        </span>
-        <span className="font-mono text-[#10a37f] tabular-nums">
+        </label>
+        <span className="font-mono text-[#62d7b4] tabular-nums">
           {Number.isInteger(step) ? value : value.toFixed(2)}
         </span>
       </div>
       <input
+        id={id}
+        aria-describedby={id + "-hint"}
         type="range"
         min={min}
         max={max}
@@ -73,6 +90,7 @@ function Slider({
         className="slider-industrial disabled:cursor-not-allowed"
         style={{ "--slider-fill": `${fill}%` } as React.CSSProperties}
       />
+      <p className="text-xs leading-5 text-[#b4b4b4]" id={id + "-hint"}>{explanations[label]}</p>
     </div>
   );
 }
@@ -85,25 +103,10 @@ export function SettingsModal({
   defaultParams,
   storageStats,
   isGenerating,
+  chatBytes,
+  onRemoveModel,
 }: SettingsModalProps) {
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  const dialog = useDialog(isOpen);
 
   if (!isOpen) return null;
 
@@ -112,13 +115,13 @@ export function SettingsModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-backdrop-enter"
+    <dialog ref={dialog} onCancel={onClose} aria-labelledby="settings-title"
+      className="m-0 h-dvh w-screen max-h-none max-w-none text-inherit fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-backdrop-enter"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="mx-4 sm:mx-auto w-full max-w-lg max-h-[85dvh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#2f2f2f] shadow-2xl shadow-black/40 animate-modal-enter" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div className="mx-4 sm:mx-auto w-full max-w-lg max-h-[85dvh] flex flex-col rounded-2xl border border-white/[0.08] bg-[#2f2f2f] shadow-2xl shadow-black/40 animate-modal-enter">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <h2 id="settings-title" className="text-lg font-medium text-[#ececec]">Settings</h2>
@@ -142,10 +145,10 @@ export function SettingsModal({
             <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#212121] px-3.5 py-3">
               <div>
                 <div className="text-sm text-[#b4b4b4]">Sampling</div>
-                <div className="text-[11px] text-[#6e6e6e]">
+                <div className="text-xs text-[#b4b4b4]">
                   {params.do_sample
-                    ? "Stochastic decoding"
-                    : "Greedy decoding"}
+                    ? "Vary the choice of the next word."
+                    : "Always pick the most likely next word."}
                 </div>
               </div>
               <button
@@ -188,6 +191,7 @@ export function SettingsModal({
           <div className="space-y-4">
             <SectionHeader label="Storage" icon={<HardDrive size={13} />} />
 
+            <ModelStorage chatBytes={chatBytes ?? 0} disabled={isGenerating} onRemove={onRemoveModel} />
             {/* Storage usage bar */}
             {(() => {
               const storagePercent = Math.min(
@@ -203,7 +207,7 @@ export function SettingsModal({
               return (
                 <div className="space-y-1.5">
                   <div className="flex justify-between text-sm">
-                    <span className="text-[#8e8e8e]">Usage</span>
+                    <span className="text-[#8e8e8e]">Site storage</span>
                     <span
                       className={`font-mono tabular-nums ${
                         storagePercent >= 80
@@ -257,6 +261,6 @@ export function SettingsModal({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

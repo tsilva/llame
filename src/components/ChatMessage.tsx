@@ -476,15 +476,18 @@ function getStopReasonLabel(reason: GenerationStopReason) {
 
 function GenerationStatsRow({ stats, raw = false }: { stats: GenerationStats; raw?: boolean }) {
   const generationTime = formatGenerationTime(stats.generationTime);
-  const textColor = raw ? "text-[#6f6f6f]" : "text-[#8e8e8e]";
+  const textColor = raw ? "text-[#bbb]" : "text-[#aaa]";
 
   return (
-    <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs ${textColor}`}>
-      <span>{stats.numTokens} tokens</span>
-      {stats.tps > 0 && <span>{stats.tps.toFixed(1)} tokens/sec</span>}
-      {generationTime && <span>Generation time: {generationTime}</span>}
-      <span>Stop reason: {getStopReasonLabel(stats.stopReason)}</span>
-    </div>
+    <details className={`mt-2 text-xs ${textColor}`}>
+      <summary className="w-fit cursor-pointer py-1 text-[#aaa] hover:text-white">Generation details</summary>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 py-1">
+        <span>{stats.numTokens} tokens</span>
+        {stats.tps > 0 && <span>{stats.tps.toFixed(1)} tokens/sec</span>}
+        {generationTime && <span>Generation time: {generationTime}</span>}
+        <span>Stop reason: {getStopReasonLabel(stats.stopReason)}</span>
+      </div>
+    </details>
   );
 }
 

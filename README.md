@@ -18,8 +18,8 @@ LLAME runs language and vision models in your browser with WebGPU. The model run
 ## Try it
 
 1. [Open LLAME](https://llame.tsilva.eu) in a browser with WebGPU support and select **Launch app**.
-2. With the recommended Qwen3.5 0.8B model, ask a question or select **Try a sample book page**.
-3. Review the download estimate (about 850 MB for the default model) and select **Download and send**. Your reply appears as the model generates it. The browser can reuse saved model files on later visits.
+2. Ask a question with **SmolLM2 135M** for lightweight text chat (about 260 MB), or keep **Qwen3.5 0.8B** and select **Try a sample book page**.
+3. Review the download estimate (about 1.1 GB for the default model) and select **Download and send**. Your reply appears as the model generates it. The browser can reuse saved model files on later visits.
 
 Base models such as GPT-2 continue your prompt as plain text. Choose a chat model for a conversation.
 

@@ -49,6 +49,11 @@ const BROWSER_EXCLUSION_RULES: BrowserExclusionRule[] = [
 
 const RUNTIME_POLICY_RULES: RuntimePolicyRule[] = [
   {
+    id: "compact-chat-webgpu",
+    modelIdPattern: /^onnx-community\/(?:LFM2\.5-350M|gemma-3-270m-it)-ONNX$/i,
+    preferredDtype: { webgpu: "q4f16" },
+  },
+  {
     id: "gpt2-family-webgpu-fp32",
     modelIdPattern: /(?:^|\/)(?:distilgpt2|gpt2)(?:$|[-_/])/i,
     excludeVisionModels: true,

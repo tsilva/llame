@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Boxes, Cpu, Github, HardDrive, ShieldCheck } from "lucide-react";
+import { DEFAULT_MODEL } from "@/lib/constants";
+import { downloadEstimate } from "@/lib/modelCache";
 import { LlameIcon } from "@/components/LlameIcon";
 import { homePageJsonLd, homePageMetadata, siteDescription, siteTagline } from "@/lib/siteMetadata";
 import styles from "./page.module.css";
@@ -11,7 +13,7 @@ const SHELL_POINTS = [
   {
     icon: Boxes,
     label: "Qwen3.5 0.8B",
-    detail: "Choose a model and review its download size before sending.",
+    detail: "Chat with images or choose SmolLM2 135M for a smaller download.",
   },
   {
     icon: ShieldCheck,
@@ -57,7 +59,7 @@ export default function Home() {
           <Link href="/chat?new=1" className={`llame-primary ${styles.launch}`}>
             Launch app <ArrowRight size={20} aria-hidden="true" />
           </Link>
-          <p className={styles.requirements}>Requires WebGPU · About 850 MB for the default model</p>
+          <p className={styles.requirements}>Requires WebGPU · About {downloadEstimate(DEFAULT_MODEL)} for the default model</p>
           <ul className={`llame-surface ${styles.points}`} aria-label="Before you start">
             {SHELL_POINTS.map(({ icon: Icon, label, detail }) => (
               <li key={label}>

@@ -21,20 +21,20 @@ describe("constants", () => {
   it("includes LFM2.5 350M as a curated WebGPU chat preset", () => {
     const modelId = "onnx-community/LFM2.5-350M-ONNX";
 
-    expect(getModelDisplayName(modelId)).toBe("LFM2.5-350M");
-    expect(getModelCardMeta(modelId)).toEqual(["350M", "fp16", "692MB"]);
+    expect(getModelDisplayName(modelId)).toBe("LFM2.5 350M");
+    expect(getModelCardMeta(modelId)).toEqual(["350M", "q4f16", "247MB"]);
     expect(getModelThinkingMode(modelId)).toBe("unsupported");
     expect(MODEL_PRESETS.find((preset) => preset.id === modelId)).toMatchObject({
-      revision: "2c07371c2e84776cad597f3d813b7d306d292aea",
+      revision: "7dd4999565b0342c381ba90a3d8fc467d6df19c4",
       parameterCountLabel: "350M",
-      downloadSizeLabel: "692MB",
+      downloadSizeLabel: "247MB",
       supportsImages: false,
       recommendedDevice: "webgpu",
       supportTier: "curated",
     });
     expect(getModelSelection(modelId)).toMatchObject({
       id: modelId,
-      revision: "2c07371c2e84776cad597f3d813b7d306d292aea",
+      revision: "7dd4999565b0342c381ba90a3d8fc467d6df19c4",
       interactionMode: "chat",
       chatFormat: "chatml",
     });
@@ -48,7 +48,7 @@ describe("constants", () => {
     expect(getModelThinkingMode(modelId)).toBe("optional");
     expect(getModelDisplayName(modelId)).toBe("Gemma 4 E2B");
     expect(getModelCardMeta(modelId)).toContain("q4f16");
-    expect(MODEL_PRESETS.find((preset) => preset.id === modelId)?.downloadSizeLabel).toBe("3.4GB");
+    expect(MODEL_PRESETS.find((preset) => preset.id === modelId)?.downloadSizeLabel).toBe("3.2GB");
     expect(CONTEXT_WINDOWS[modelId]).toBe(131072);
   });
 

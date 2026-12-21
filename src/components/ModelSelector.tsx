@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import { BadgeX, ChevronDown, Check } from "lucide-react";
-import { getBrokenModel } from "@/config/verifiedModels";
-import { DEFAULT_MODEL, getModelDisplayName, MODEL_PRESETS, ModelPreset } from "@/lib/constants";
+import { getBrokenModel, isVerifiedModel } from "@/config/verifiedModels";
+import { getModelDisplayName, getModelSelection, MODEL_PRESETS, ModelPreset } from "@/lib/constants";
 import { getModelInteractionLabel } from "@/lib/modelInteraction";
+import { downloadEstimate } from "@/lib/modelCache";
 import { ModelInteractionMode, ModelSelection } from "@/types";
 import { Tooltip } from "./Tooltip";
 
@@ -18,17 +19,6 @@ interface ModelSelectorProps {
   onModelChange: (model: ModelSelection) => void;
   onOpenModelBrowser: () => void;
   isGenerating: boolean;
-}
-
-function presetToSelection(preset: ModelPreset): ModelSelection {
-  return {
-    id: preset.id,
-    revision: preset.revision ?? null,
-    supportsImages: preset.supportsImages ?? null,
-    recommendedDevice: preset.recommendedDevice,
-    supportTier: preset.supportTier,
-    interactionMode: preset.interactionMode ?? "chat",
-  };
 }
 
 export function ModelSelector({
@@ -143,13 +133,14 @@ export function ModelSelector({
 
       {open && (
         <div className="fixed inset-x-3 top-14 z-50 mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto md:absolute md:inset-x-auto md:left-0 md:top-full md:w-[360px] llame-surface p-2 animate-fade-in" role="menu">
-          {[...MODEL_PRESETS].sort((a,b) => Number(b.id === DEFAULT_MODEL) - Number(a.id === DEFAULT_MODEL)).map((preset) => (
+          {MODEL_PRESETS.filter(preset => preset.quickPick || preset.id === model.id).map((preset) => (
             <PresetMenuItem
               key={preset.id}
               preset={preset}
               selected={preset.id === model.id}
+              webgpuSupported={webgpuSupported}
               onSelect={() => {
-                onModelChange(presetToSelection(preset));
+                onModelChange(getModelSelection(preset.id));
                 closeMenu();
               }}
             />
@@ -176,10 +167,12 @@ export function ModelSelector({
 function PresetMenuItem({
   preset,
   selected,
+  webgpuSupported,
   onSelect,
 }: {
   preset: ModelPreset;
   selected: boolean;
+  webgpuSupported: boolean | null;
   onSelect: () => void;
 }) {
   const brokenModel = getBrokenModel(preset.id);
@@ -196,7 +189,7 @@ function PresetMenuItem({
       <span className="min-w-0">
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="truncate">{preset.label}</span>
-          {preset.id === DEFAULT_MODEL && <span className="text-xs text-[var(--mint)]">Recommended</span>}
+          {webgpuSupported && preset.lightweight && isVerifiedModel(preset.id) && !brokenModel && <span className="text-xs text-[var(--mint)]">Recommended</span>}
           {brokenModel && (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-red-400/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-200"
@@ -208,7 +201,7 @@ function PresetMenuItem({
           )}
         </span>
         <span className="block truncate text-xs text-[#bbb]">
-          {preset.supportsImages ? "Chat with images" : getModelInteractionLabel(preset.interactionMode ?? "chat")} · ≈ {preset.downloadSizeLabel}
+          {preset.supportsImages ? "Chat with images" : "Text chat"} · ≈ {downloadEstimate(preset.id)}
         </span>
       </span>
     </button>

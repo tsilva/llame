@@ -13,6 +13,8 @@ export interface ModelPreset extends ModelSelection {
   parameterCountLabel: string;
   quantizationLabel: string;
   downloadSizeLabel: string;
+  lightweight?: boolean;
+  quickPick?: boolean;
 }
 
 function normalizeModelId(modelId?: string | null) {
@@ -32,15 +34,18 @@ function resolveBrowserModelId(modelId?: string | null) {
   return BROWSER_MODEL_ALIASES[normalizedModelId] ?? normalizedModelId;
 }
 
+// Approximate downloads include the tokenizer and the ONNX files selected by the worker.
 export const MODEL_PRESETS: ModelPreset[] = [
   {
-    id: "onnx-community/LFM2.5-350M-ONNX",
-    revision: "2c07371c2e84776cad597f3d813b7d306d292aea",
-    label: "LFM2.5-350M",
+    id: "HuggingFaceTB/SmolLM2-135M-Instruct",
+    revision: "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    label: "SmolLM2 135M",
+    lightweight: true,
+    quickPick: true,
     thinkingMode: "unsupported",
-    parameterCountLabel: "350M",
+    parameterCountLabel: "135M",
     quantizationLabel: "fp16",
-    downloadSizeLabel: "692MB",
+    downloadSizeLabel: "260MB",
     supportsImages: false,
     recommendedDevice: "webgpu",
     supportTier: "curated",
@@ -48,13 +53,44 @@ export const MODEL_PRESETS: ModelPreset[] = [
     chatFormat: "chatml",
   },
   {
-    id: "onnx-community/Qwen3.5-0.8B-ONNX",
-    revision: "1c0849d8d3084bc7d6f8d00789d3f3cec0a6fda6",
+    id: "onnx-community/LFM2.5-350M-ONNX",
+    revision: "7dd4999565b0342c381ba90a3d8fc467d6df19c4",
+    label: "LFM2.5 350M",
+    lightweight: true,
+    thinkingMode: "unsupported",
+    parameterCountLabel: "350M",
+    quantizationLabel: "q4f16",
+    downloadSizeLabel: "247MB",
+    supportsImages: false,
+    recommendedDevice: "webgpu",
+    supportTier: "curated",
+    interactionMode: "chat",
+    chatFormat: "chatml",
+  },
+  {
+    id: "onnx-community/gemma-3-270m-it-ONNX",
+    revision: "2dbbfdb1b59bd034eb959428c6a7da9dd7ea27f0",
+    label: "Gemma 3 270M",
+    lightweight: true,
+    thinkingMode: "unsupported",
+    parameterCountLabel: "270M",
+    quantizationLabel: "q4f16",
+    downloadSizeLabel: "280MB",
+    supportsImages: false,
+    recommendedDevice: "webgpu",
+    supportTier: "curated",
+    interactionMode: "chat",
+    chatFormat: "gemma",
+  },
+  {
+    id: DEFAULT_MODEL,
+    quickPick: true,
+    revision: DEFAULT_MODEL_REVISION,
     label: "Qwen3.5 0.8B",
     thinkingMode: "optional",
     parameterCountLabel: "0.8B",
-    quantizationLabel: "q4+fp16",
-    downloadSizeLabel: "850MB",
+    quantizationLabel: "q4f16+fp16",
+    downloadSizeLabel: "1.1GB",
     supportsImages: true,
     recommendedDevice: "webgpu",
     supportTier: "curated",
@@ -67,7 +103,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     label: "Qwen3.5 0.8B Uncensored",
     thinkingMode: "optional",
     parameterCountLabel: "0.8B",
-    quantizationLabel: "q4+fp16",
+    quantizationLabel: "q4f16+fp16",
     downloadSizeLabel: "1.1GB",
     supportsImages: true,
     recommendedDevice: "webgpu",
@@ -79,10 +115,11 @@ export const MODEL_PRESETS: ModelPreset[] = [
     id: "onnx-community/Qwen3.5-2B-ONNX",
     revision: "d8ddc1cfd46bdefa6771b3a82097f3610a5b3ee4",
     label: "Qwen3.5 2B",
+    quickPick: true,
     thinkingMode: "optional",
     parameterCountLabel: "2B",
-    quantizationLabel: "q4+fp16",
-    downloadSizeLabel: "2GB",
+    quantizationLabel: "q4f16+fp16",
+    downloadSizeLabel: "2.6GB",
     supportsImages: true,
     recommendedDevice: "webgpu",
     supportTier: "curated",
@@ -96,7 +133,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     thinkingMode: "optional",
     parameterCountLabel: "2B",
     quantizationLabel: "q4f16",
-    downloadSizeLabel: "3.4GB",
+    downloadSizeLabel: "3.2GB",
     supportsImages: true,
     recommendedDevice: "webgpu",
     supportTier: "curated",
@@ -110,7 +147,7 @@ export const MODEL_PRESETS: ModelPreset[] = [
     thinkingMode: "optional",
     parameterCountLabel: "3B",
     quantizationLabel: "q4/q4f16",
-    downloadSizeLabel: "2.1GB",
+    downloadSizeLabel: "2GB",
     supportsImages: false,
     recommendedDevice: "webgpu",
     supportTier: "curated",
@@ -240,6 +277,8 @@ export function canToggleThinking(modelId: string | null | undefined): boolean {
 
 export const CONTEXT_WINDOWS: Record<string, number> = {
   "openai-community/gpt2": 1024,
+  "HuggingFaceTB/SmolLM2-135M-Instruct": 8192,
+  "onnx-community/gemma-3-270m-it-ONNX": 32768,
   "onnx-community/LFM2.5-350M-ONNX": 32768, // 32k context window
   "onnx-community/Qwen3.5-0.8B-ONNX": 32768, // 32k context window
   "tsilva/unsloth_Qwen3.5-0.8B_uncensored": 32768, // 32k context window

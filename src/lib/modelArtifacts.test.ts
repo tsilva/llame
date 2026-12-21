@@ -67,7 +67,7 @@ describe("selectCausalLmLoadArtifact", () => {
     ]);
     expect(selectCausalLmLoadArtifact("onnx-community/LFM2.5-350M-ONNX", "webgpu", artifacts)).toEqual({
       modelFileName: null,
-      dtype: "fp16",
+      dtype: "q4f16",
     });
   });
 

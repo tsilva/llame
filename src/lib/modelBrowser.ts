@@ -63,7 +63,6 @@ export interface ModelCompatibility {
   summary: string;
 }
 
-const GIGABYTE = 1024 ** 3;
 const SUPPORTED_PIPELINE_TAGS = new Set(["text-generation", "image-text-to-text", "any-to-any"]);
 const SUPPORTED_TEXT_TAGS = new Set(["text-generation", "conversational"]);
 const UNSUPPORTED_TASK_TAGS = new Set([
@@ -85,6 +84,7 @@ const SUPPORTED_TEXT_MODEL_TYPES = new Set([
   "falcon_h1",
   "gemma",
   "gemma2",
+  "gemma3_text",
   "gemma4_text",
   "glm",
   "gpt2",
@@ -161,15 +161,15 @@ function isSupportedModelType(modelType: string | null) {
   return SUPPORTED_TEXT_MODEL_TYPES.has(modelType) || SUPPORTED_VISION_MODEL_TYPES.has(modelType);
 }
 
-function parseParameterCountB(modelId: string, tags: string[]) {
+export function parseParameterCountB(modelId: string, tags: string[] = []) {
   const haystacks = [modelId, ...tags];
 
   for (const value of haystacks) {
-    const match = value.match(/(?:^|[^\d])(\d+(?:\.\d+)?)\s*B(?:$|[^\w])/i);
+    const match = value.match(/(?:^|[^\d])(\d+(?:\.\d+)?)\s*([BM])(?:$|[^a-z0-9])/i);
     if (match) {
       const parsed = Number.parseFloat(match[1]);
       if (Number.isFinite(parsed) && parsed > 0 && parsed < 1000) {
-        return parsed;
+        return match[2].toUpperCase() === "M" ? parsed / 1000 : parsed;
       }
     }
   }
@@ -177,13 +177,10 @@ function parseParameterCountB(modelId: string, tags: string[]) {
   return null;
 }
 
-function estimateDownloadGb(parameterCountB: number | null, usedStorage?: number) {
-  if (typeof usedStorage === "number" && Number.isFinite(usedStorage) && usedStorage > 0) {
-    return usedStorage / GIGABYTE;
-  }
-
+// Hub usedStorage includes every precision and revision, not the files the worker loads.
+function estimateDownloadGb(parameterCountB: number | null) {
   if (parameterCountB === null) return null;
-  if (parameterCountB <= 1) return parameterCountB * 1.05;
+  if (parameterCountB < 1) return parameterCountB * 2;
   if (parameterCountB <= 3) return parameterCountB * 0.9;
   return parameterCountB * 0.8;
 }
@@ -318,7 +315,7 @@ function normalizeModel(entry: HubModelApiEntry): DiscoveredModel {
     pipelineTag,
     lastModified: entry.lastModified ?? entry.createdAt ?? null,
     parameterCountB,
-    estimatedDownloadGb: estimateDownloadGb(parameterCountB, entry.usedStorage),
+    estimatedDownloadGb: estimateDownloadGb(parameterCountB),
     isVisionModel: isVision,
     interactionMode: getModelInteractionMode({
       modelId: entry.id,
@@ -460,7 +457,9 @@ export async function searchBrowserReadyModels(
   };
 }
 
-function estimateWorkingSetGb(model: DiscoveredModel) {
+type FitModel = Pick<DiscoveredModel, "id" | "isVisionModel" | "parameterCountB" | "estimatedDownloadGb">;
+
+function estimateWorkingSetGb(model: FitModel) {
   if (model.parameterCountB === null && model.estimatedDownloadGb === null) return null;
 
   if (model.estimatedDownloadGb !== null) {
@@ -480,7 +479,7 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-export function assessModelCompatibility(model: DiscoveredModel, context: CompatibilityContext): ModelCompatibility {
+export function assessModelCompatibility<T extends FitModel>(model: T, context: CompatibilityContext): ModelCompatibility {
   if (context.webgpuSupported === false) {
     return {
       score: 10,
@@ -494,6 +493,15 @@ export function assessModelCompatibility(model: DiscoveredModel, context: Compat
 
   const size = model.parameterCountB;
   const workingSetGb = estimateWorkingSetGb(model);
+
+  if (workingSetGb === null) {
+    return {
+      score: 50,
+      label: "Maybe",
+      tone: "amber",
+      summary: "Not enough size information to estimate memory use.",
+    };
+  }
 
   if (size !== null) {
     if (size <= 1) score += 15;
@@ -516,7 +524,7 @@ export function assessModelCompatibility(model: DiscoveredModel, context: Compat
     deviceMemoryGb: context.deviceMemoryGb,
   });
 
-  if (context.deviceMemoryGb !== null && workingSetGb !== null) {
+  if (context.deviceMemoryGb !== null) {
     const browserBudgetGb = context.deviceMemoryGb * 0.45;
 
     if (workingSetGb <= browserBudgetGb * 0.75) score += 10;

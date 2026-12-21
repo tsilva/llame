@@ -54,7 +54,7 @@ describe("downloaded model files", () => {
     vi.stubGlobal("caches", undefined);
     expect(await isCached(model)).toBe(false);
     expect(downloadEstimate(model.id)).toBeNull();
-    expect(downloadEstimate(DEFAULT_MODEL)).toBe("850 MB");
+    expect(downloadEstimate(DEFAULT_MODEL)).toBe("1.1 GB");
     expect(downloadEstimate("Xenova/distilgpt2")).toBe("313 MB");
   });
 });

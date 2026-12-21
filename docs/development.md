@@ -40,7 +40,9 @@ The sitemap lists the homepage and model chat pages. Preset and verified model p
 
 ## First use and storage
 
-Choose a preset or search **More models**. Device fit is a memory estimate. A verified model has been tested in LLAME, but it may still be experimental on other hardware. Approximate sizes depend on the model revision and precision. When the size is unavailable, the app warns before starting the download.
+Choose **SmolLM2 135M** for lightweight text chat, or keep **Qwen3.5 0.8B** for images. **More models** opens a local list. Select a row to switch models, or use its info button to see the source, verification status and estimated device fit. Searching or choosing **Browse Hugging Face** requests catalog metadata from Hugging Face. The filter button limits results to likely fits and offers sorting for Hub results.
+
+The lightweight list prioritizes small text downloads. SmolLM2 135M has previously been tested in LLAME. LFM2.5 350M and Gemma 3 270M use experimental four-bit exports. A small download does not guarantee a model will fit in memory. Sizes include the selected ONNX files and tokenizer at each preset revision. Search results outside the presets use rough estimates when available.
 
 Type a prompt, pick a starter or attach an image with a compatible chat model. **Try a sample book page** uses the bundled image. Cancelling the confirmation or the transfer keeps the draft in the current chat. Completed files can be reused by the browser. Downloading a model does not guarantee offline access to the site or model metadata.
 

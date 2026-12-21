@@ -3,10 +3,10 @@
 import { downloadEstimate } from "@/lib/modelCache";
 import { useDialog } from "@/hooks/useDialog";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BadgeCheck, BadgeX, ChevronDown, ExternalLink, Loader2, Search, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, ExternalLink, Info, Loader2, Search, SlidersHorizontal, X } from "lucide-react";
 import { getBrokenModel, getVerifiedModel } from "@/config/verifiedModels";
-import { formatDownloadSizeLabel, getModelQuantizationLabel } from "@/lib/constants";
+import { formatDownloadSizeLabel, getModelPreset, getModelSelection, MODEL_PRESETS } from "@/lib/constants";
 import { getModelChatFormatLabel, getModelInteractionLabel } from "@/lib/modelInteraction";
 import { InferenceDevice, ModelSelection } from "@/types";
 import {
@@ -14,9 +14,9 @@ import {
   CompatibilityContext,
   DiscoveredModel,
   ModelBrowserSort,
+  parseParameterCountB,
   searchBrowserReadyModels,
 } from "@/lib/modelBrowser";
-import { Tooltip } from "./Tooltip";
 
 interface ModelBrowserModalProps {
   isOpen: boolean;
@@ -28,22 +28,10 @@ interface ModelBrowserModalProps {
   disabled?: boolean;
 }
 
-interface BrowserProfile {
-  deviceMemoryGb: number | null;
-  hardwareConcurrency: number | null;
-}
-
-type CompatibilityFilter = "all" | "recommended";
-
 const SORT_OPTIONS: { value: ModelBrowserSort; label: string }[] = [
   { value: "relevance", label: "Relevance" },
   { value: "downloads", label: "Top downloads" },
   { value: "recency", label: "Most recent" },
-];
-
-const COMPATIBILITY_FILTER_OPTIONS: { value: CompatibilityFilter; label: string }[] = [
-  { value: "all", label: "All fits" },
-  { value: "recommended", label: "Likely on this device" },
 ];
 
 function formatCompactNumber(value: number) {
@@ -59,36 +47,6 @@ function formatDateLabel(value: string | null) {
     month: "short",
     day: "numeric",
   }).format(parsed);
-}
-
-function compatibilityClasses(tone: ReturnType<typeof assessModelCompatibility>["tone"]) {
-  switch (tone) {
-    case "green":
-      return "border-[#10a37f]/30 bg-[#10a37f]/12 text-[var(--mint)]";
-    case "emerald":
-      return "border-emerald-400/20 bg-emerald-400/10 text-emerald-200";
-    case "amber":
-      return "border-amber-400/25 bg-amber-400/10 text-amber-200";
-    case "red":
-      return "border-red-400/25 bg-red-400/10 text-red-200";
-  }
-}
-
-function BrowserProfileLine({ device, webgpuSupported, profile }: {
-  device: InferenceDevice;
-  webgpuSupported: boolean | null;
-  profile: BrowserProfile;
-}) {
-  const parts = [
-    webgpuSupported === null ? "Checking WebGPU" : `${device === "webgpu" ? "WebGPU" : device} ${webgpuSupported ? "available" : "unavailable"}`,
-    profile.deviceMemoryGb ? `${profile.deviceMemoryGb} GB RAM hint` : "RAM hint unavailable",
-  ];
-
-  return (
-    <p className="text-xs leading-5 text-[var(--secondary)]">
-      {parts.join(" · ")}
-    </p>
-  );
 }
 
 function mergeModels(existing: DiscoveredModel[], incoming: DiscoveredModel[]) {
@@ -126,425 +84,301 @@ function compareModels(sortBy: ModelBrowserSort, left: DiscoveredModel, right: D
   return right.downloads - left.downloads;
 }
 
-function matchesCompatibilityFilter(
-  model: DiscoveredModel,
-  filter: CompatibilityFilter,
-  compatibilityContext: CompatibilityContext,
-) {
-  if (filter === "all") return true;
+type PickerModel = Pick<DiscoveredModel,
+  "id" | "name" | "parameterCountB" | "estimatedDownloadGb" | "isVisionModel"
+> & {
+  selection: ModelSelection;
+  hub?: DiscoveredModel;
+};
 
-  const compatibility = assessModelCompatibility(model, compatibilityContext);
-  return compatibility.label === "Very likely" || compatibility.label === "Likely";
+const picks: PickerModel[] = MODEL_PRESETS.map(preset => ({
+  id: preset.id,
+  name: preset.label,
+  parameterCountB: parseParameterCountB(preset.parameterCountLabel),
+  estimatedDownloadGb: parseFloat(preset.downloadSizeLabel) / (preset.downloadSizeLabel.endsWith("MB") ? 1024 : 1),
+  isVisionModel: !!preset.supportsImages,
+  selection: getModelSelection(preset.id),
+}));
+
+function hubResult(hub: DiscoveredModel): PickerModel {
+  const preset = picks.find(pick => pick.id === hub.id);
+  if (preset) return { ...preset, hub };
+  return {
+    ...hub,
+    hub,
+    selection: getModelSelection(hub.id, {
+      revision: hub.revision,
+      supportsImages: hub.isVisionModel,
+      interactionMode: hub.interactionMode,
+      chatFormat: hub.chatFormat,
+    }),
+  };
 }
 
-function SelectControl<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
+function ModelRow({ model, context, active, onSelectModel, disabled }: {
+  model: PickerModel;
+  context: CompatibilityContext;
+  active: boolean;
+} & Pick<ModelBrowserModalProps, "onSelectModel" | "disabled">) {
+  const [expanded, setExpanded] = useState(false);
+  const detailsId = useId();
+  const { id, name, selection, hub } = model;
+  const preset = getModelPreset(id);
+  const verified = getVerifiedModel(id);
+  const broken = getBrokenModel(id);
+  const fit = assessModelCompatibility(model, context);
+  const size = downloadEstimate(id, formatDownloadSizeLabel(model.estimatedDownloadGb));
+  const mode = model.isVisionModel ? "Chat with images" : getModelInteractionLabel(selection.interactionMode);
+  const limitedMemory = context.webgpuSupported && fit.label === "Unlikely";
+  const recommended = preset?.lightweight && verified && !broken && context.webgpuSupported && !limitedMemory;
+  let subtitle = mode;
+  if (!preset) subtitle += ` · ${id.split("/")[0]}`;
+  if (preset?.lightweight && !verified) subtitle = "Experimental";
+  if (recommended) subtitle = "Recommended";
+  if (limitedMemory) subtitle += " · May not fit";
+  if (broken) subtitle = "Known issue";
+  const updated = formatDateLabel(hub?.lastModified ?? null);
+
   return (
-    <label className="min-w-0 flex-1 space-y-1">
-      <span className="block text-xs font-medium text-[var(--secondary)]">
-        {label}
-      </span>
-      <span className="relative block">
-        <select
-          value={value}
-          onChange={(event) => onChange(event.target.value as T)}
-          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[var(--inset)] py-2.5 pl-2 pr-7 text-xs sm:text-sm text-[#ececec] outline-none transition-colors focus:border-[var(--mint)]"
+    <li className="border-b border-white/[0.07] last:border-0">
+      <div className="flex items-center">
+        <button
+          type="button"
+          disabled={disabled || active}
+          aria-current={active || undefined}
+          aria-label={`${active ? "Selected" : "Use model"} ${name} (${id})`}
+          aria-describedby={`${detailsId}-summary`}
+          onClick={() => onSelectModel(selection, size)}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-2 py-3 text-left transition-colors enabled:hover:bg-white/[0.055] enabled:active:bg-white/10 sm:px-3"
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          size={16}
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#c7c7c7]"
-        />
-      </span>
-    </label>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5 text-[0.9375rem] font-medium text-white sm:text-base">
+              <span className="line-clamp-2 wrap-anywhere">{name}</span>
+              {active && <Check size={16} aria-hidden="true" className="shrink-0 text-[var(--mint)]" />}
+            </span>
+            <span id={`${detailsId}-summary`} className="mt-0.5 block wrap-anywhere text-[0.8125rem] text-[var(--secondary)]">
+              <span className={broken || limitedMemory ? "text-amber-200" : recommended ? "text-[var(--mint)]" : undefined}>
+                {subtitle}
+              </span>
+              {size && <span className="sr-only"> · About {size}</span>}
+            </span>
+          </span>
+          {size && <span className="shrink-0 text-xs tabular-nums text-[var(--secondary)] sm:text-sm">≈ {size}</span>}
+        </button>
+        <button
+          type="button"
+          aria-label={`Details for ${name}`}
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={() => setExpanded(!expanded)}
+          className="grid size-11 shrink-0 place-items-center rounded-full text-[#a2a2a8] transition-colors hover:bg-white/5 hover:text-white aria-expanded:text-[var(--mint)]"
+        >
+          <Info size={18} />
+        </button>
+      </div>
+      <div id={detailsId} hidden={!expanded} className="space-y-1 px-2 pb-4 text-[0.8125rem] leading-5 text-[var(--secondary)] sm:px-3">
+        <a href={`https://huggingface.co/${id}`} target="_blank" rel="noopener noreferrer"
+          className="inline-flex max-w-full items-center gap-1 text-[var(--mint)] hover:underline">
+          <span className="wrap-anywhere">{id}</span><ExternalLink size={13} className="shrink-0" />
+        </a>
+        <p>{[mode, preset?.parameterCountLabel, preset?.quantizationLabel, getModelChatFormatLabel(selection.chatFormat), hub?.pipelineTag].filter(Boolean).join(" · ")}</p>
+        <p>{broken?.reason ?? (verified ? "Previously tested in llame." : "Experimental. Not verified in llame.")} {fit.summary}</p>
+        {!size && <p>Download size unknown.</p>}
+        {hub && <p>{formatCompactNumber(hub.downloads)} downloads · {formatCompactNumber(hub.likes)} likes {updated && `· Updated ${updated}`}</p>}
+      </div>
+    </li>
   );
 }
 
-export function ModelBrowserModal({
-  isOpen,
-  onClose,
-  onSelectModel,
-  currentModelId,
-  device,
-  webgpuSupported,
-  disabled = false,
-}: ModelBrowserModalProps) {
+export function ModelBrowserModal(props: ModelBrowserModalProps) {
+  return props.isOpen ? <ModelPicker {...props} /> : null;
+}
+
+function ModelPicker({ onClose, onSelectModel, currentModelId, device, webgpuSupported, disabled }: ModelBrowserModalProps) {
+  const dialog = useDialog(true);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
-  const [sortBy, setSortBy] = useState<ModelBrowserSort>("relevance");
-  const [compatibilityFilter, setCompatibilityFilter] = useState<CompatibilityFilter>("all");
+  const [browse, setBrowse] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [fitOnly, setFitOnly] = useState(false);
+  const [sort, setSort] = useState<ModelBrowserSort>("relevance");
   const [results, setResults] = useState<DiscoveredModel[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [initialLoading, setInitialLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [profile, setProfile] = useState<BrowserProfile>({
-    deviceMemoryGb: null,
-    hardwareConcurrency: null,
-  });
-  const requestControllerRef = useRef<AbortController | null>(null);
-  const resultsContainerRef = useRef<HTMLDivElement | null>(null);
-  const loadMoreTriggerRef = useRef<HTMLDivElement | null>(null);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const term = query.trim();
+  const showHub = browse || !!term;
+  const context: CompatibilityContext = {
+    device, webgpuSupported,
+    deviceMemoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+  };
 
-  const fetchModels = useCallback(async (
-    searchQuery: string,
-    cursor: string | null,
-    append: boolean,
-    requestedSort: ModelBrowserSort,
-  ) => {
-    requestControllerRef.current?.abort();
-
-    const controller = new AbortController();
-    requestControllerRef.current = controller;
-
-    if (append) {
-      setLoadingMore(true);
-      setError(null);
-    } else {
-      setInitialLoading(true);
-      setError(null);
-    }
-
-    try {
-      const page = await searchBrowserReadyModels(searchQuery, controller.signal, {
-        cursor,
-        sort: requestedSort,
-      });
-      setResults((current) => append ? mergeModels(current, page.models) : page.models);
-      setNextCursor(page.nextCursor);
-      setError(null);
-    } catch (err: unknown) {
-      if ((err as Error).name === "AbortError") return;
-
-      setError(err instanceof Error ? err.message : "Failed to search models");
-
-      if (!append) {
-        setNextCursor(null);
-        setResults([]);
-      }
-    } finally {
-      if (requestControllerRef.current === controller) {
-        requestControllerRef.current = null;
-      }
-
-      if (append) {
-        setLoadingMore(false);
-      } else {
-        setInitialLoading(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const timeout = window.setTimeout(() => {
-      setDebouncedQuery(query);
-    }, 250);
-
-    return () => window.clearTimeout(timeout);
-  }, [query, isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const frame = window.requestAnimationFrame(() => {
-      const nav = navigator as Navigator & { deviceMemory?: number };
-      setProfile({
-        deviceMemoryGb: typeof nav.deviceMemory === "number" ? nav.deviceMemory : null,
-        hardwareConcurrency: typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : null,
-      });
-    });
-
-    return () => window.cancelAnimationFrame(frame);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    void fetchModels(debouncedQuery, null, false, sortBy);
-
-    return () => requestControllerRef.current?.abort();
-  }, [debouncedQuery, fetchModels, isOpen, sortBy]);
-
-  const dialog = useDialog(isOpen);
-
-  useEffect(() => {
-    if (isOpen) return;
-
-    requestControllerRef.current?.abort();
-    setInitialLoading(false);
-    setLoadingMore(false);
-    setNextCursor(null);
-    setError(null);
+  function resetResults() {
+    setLoading(true);
     setResults([]);
-  }, [isOpen]);
+    setNextCursor(null);
+    setCursor(null);
+    setError(false);
+    if (list.current) list.current.scrollTop = 0;
+  }
+
+  function changeSearch(value: string, browseHub = browse) {
+    if (value.trim() !== term || browseHub !== browse) resetResults();
+    setQuery(value);
+    setBrowse(browseHub);
+  }
 
   useEffect(() => {
-    if (!isOpen) return;
-    if (!nextCursor || initialLoading || loadingMore || error) return;
+    if (!showHub) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(async () => {
+      setLoading(true);
+      setError(false);
+      try {
+        const page = await searchBrowserReadyModels(term, controller.signal, { cursor, sort });
+        if (controller.signal.aborted) return;
+        setResults(previous => cursor ? mergeModels(previous, page.models) : page.models);
+        setNextCursor(page.nextCursor);
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, term && !cursor ? 250 : 0);
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [term, showHub, cursor, sort, retry]);
 
-    const root = resultsContainerRef.current;
-    const target = loadMoreTriggerRef.current;
-    if (!root || !target) return;
+  function matchesFit(model: PickerModel) {
+    if (!fitOnly) return true;
+    if (getBrokenModel(model.id)) return false;
+    const { label } = assessModelCompatibility(model, context);
+    return label === "Likely" || label === "Very likely";
+  }
 
-    const observer = new IntersectionObserver((entries) => {
-      const [entry] = entries;
-      if (!entry?.isIntersecting) return;
-      observer.unobserve(target);
-      void fetchModels(debouncedQuery, nextCursor, true, sortBy);
-    }, {
-      root,
-      rootMargin: "0px 0px 240px 0px",
-    });
+  const words = term.toLowerCase().split(/\s+/);
+  const local = browse && !term ? [] : picks.filter(model =>
+    words.every(word => `${model.name} ${model.id}`.toLowerCase().includes(word)) && matchesFit(model));
+  const remote = [...results]
+    .sort((a, b) => compareModels(sort, a, b))
+    .filter(result => !local.some(pick => pick.id === result.id))
+    .map(hubResult).filter(matchesFit);
 
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [debouncedQuery, error, fetchModels, initialLoading, isOpen, loadingMore, nextCursor, sortBy]);
-
-  if (!isOpen) return null;
-
-  const compatibilityContext: CompatibilityContext = {
-    device,
-    webgpuSupported,
-    deviceMemoryGb: profile.deviceMemoryGb,
-    hardwareConcurrency: profile.hardwareConcurrency,
-  };
-  const displayedResults = [...results]
-    .sort((left, right) => compareModels(sortBy, left, right))
-    .filter((model) => matchesCompatibilityFilter(model, compatibilityFilter, compatibilityContext));
-  const hasActiveFilters = compatibilityFilter !== "all";
-  const clearFilters = () => {
-    setCompatibilityFilter("all");
-  };
+  function group(title: string, models: PickerModel[]) {
+    if (!models.length) return null;
+    return (
+      <section>
+        <h3 className="px-2 pt-4 pb-1 text-[0.8125rem] font-semibold text-[var(--secondary)] sm:px-3">{title}</h3>
+        <ul>
+          {models.map(model => (
+            <ModelRow key={model.id} model={model} context={context} active={currentModelId === model.id}
+              onSelectModel={onSelectModel} disabled={disabled} />
+          ))}
+        </ul>
+      </section>
+    );
+  }
 
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="model-browser-title"
-      className="m-0 h-dvh w-screen max-h-none max-w-none text-inherit fixed inset-0 z-[110] flex items-center justify-center bg-black/45 backdrop-blur-sm animate-backdrop-enter"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      className="fixed inset-0 z-[110] m-0 flex h-dvh max-h-none w-screen max-w-none items-center justify-center overflow-hidden bg-black/45 p-3 text-inherit backdrop-blur-sm animate-backdrop-enter"
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="mx-3 flex min-w-0 max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden llame-surface animate-modal-enter">
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
-          <div className="space-y-1">
+      <div className="llame-surface animate-modal-enter flex h-[min(42rem,92dvh)] max-h-full w-full min-w-0 max-w-xl flex-col overflow-hidden">
+        <div className="shrink-0 px-4 pt-3 sm:px-6 sm:pt-4">
+          <div className="mb-3 flex items-center justify-between">
             <h2 id="model-browser-title" className="text-xl font-semibold tracking-tight text-white">Choose a model</h2>
-            <BrowserProfileLine device={device} webgpuSupported={webgpuSupported} profile={profile} />
-          </div>
-          <Tooltip label="Close model browser" align="end">
-            <button
-              onClick={onClose}
-              className="rounded-full bg-white/5 p-2 text-[var(--secondary)] transition-colors duration-150 hover:bg-[#424242] hover:text-[#ececec]"
-              aria-label="Close model browser"
-            >
+            <button type="button" onClick={onClose} aria-label="Close model browser"
+              className="-mr-1 grid size-10 place-items-center rounded-full text-[var(--secondary)] hover:bg-white/10 hover:text-white">
               <X size={20} />
             </button>
-          </Tooltip>
-        </div>
-
-        <div className="border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
-          <div className="space-y-3">
-            <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-3.5 py-3 focus-within:border-[var(--mint)]">
-              <Search size={18} className="text-[#aaa]" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search models"
-                className="min-w-0 w-full bg-transparent text-sm text-[#ececec] outline-none placeholder:text-[#aaa]"
-                aria-label="Search models"
-                data-initial-focus
-              />
-            </label>
-
-            <div className="flex flex-wrap gap-3">
-              <SelectControl
-                label="Sort"
-                value={sortBy}
-                options={SORT_OPTIONS}
-                onChange={setSortBy}
-              />
-              <SelectControl
-                label="Fit"
-                value={compatibilityFilter}
-                options={COMPATIBILITY_FILTER_OPTIONS}
-                onChange={setCompatibilityFilter}
-              />
-            </div>
-
-            {hasActiveFilters && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-3.5 py-2.5 text-xs text-[var(--secondary)]">
-                <span>Filters are narrowing the current results.</span>
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  title="Clear filters"
-                  className="rounded-lg px-2 py-1 text-[#b4b4b4] transition-colors hover:bg-[#3a3a3a] hover:text-[#ececec]"
-                >
-                  Clear filters
-                </button>
-              </div>
-            )}
           </div>
-        </div>
-
-        <div ref={resultsContainerRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4 scrollbar-thin">
-          {initialLoading && (
-            <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-4 py-4 text-sm text-[#b4b4b4]" role="status" aria-live="polite">
-              <Loader2 size={16} className="animate-spin text-[var(--mint)]" />
-              <span>Searching Hugging Face ONNX models…</span>
-            </div>
-          )}
-
-          {!initialLoading && error && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200" role="alert">
-              <div>{error}</div>
-              <div className="mt-2">
-                <button
-                  type="button"
-                  onClick={() => void fetchModels(debouncedQuery, null, false, sortBy)}
-                  title="Retry search"
-                  className="rounded-lg bg-red-500/15 px-3 py-1.5 text-sm text-red-100 transition-colors hover:bg-red-500/25"
-                >
-                  Retry search
+          <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-white/10 bg-[var(--inset)] px-3 focus-within:border-[var(--mint)]/50">
+              <Search size={18} className="shrink-0 text-[var(--secondary)]" />
+              <input ref={search} value={query} onChange={event => changeSearch(event.target.value)}
+                placeholder="Search models" aria-label="Search models" data-initial-focus
+                className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#aaa] sm:text-sm" />
+              {query && (
+                <button type="button" aria-label="Clear search" onClick={() => { changeSearch(""); search.current?.focus(); }}
+                  className="-mr-2 grid size-9 place-items-center rounded-full text-[var(--secondary)] hover:text-white">
+                  <X size={16} />
                 </button>
-              </div>
-            </div>
-          )}
-
-          {!initialLoading && !error && displayedResults.length === 0 && (
-            <div className="rounded-xl border border-white/[0.08] bg-[var(--inset)] px-4 py-5 text-sm text-[var(--secondary)]">
-              {results.length === 0
-                ? "No browser-ready ONNX LLMs or VLMs matched that search."
-                : "No models matched the current filters. Try widening the fit filter."}
-            </div>
-          )}
-
-          {!initialLoading && displayedResults.map((model) => {
-            const compatibility = assessModelCompatibility(model, compatibilityContext);
-            const updatedLabel = formatDateLabel(model.lastModified);
-            const quantizationLabel = getModelQuantizationLabel(model.id, model.isVisionModel);
-            const parameterCountLabel = model.parameterCountB !== null ? `${model.parameterCountB}B` : null;
-            const downloadSizeLabel = downloadEstimate(model.id, formatDownloadSizeLabel(model.estimatedDownloadGb));
-            const active = model.id === currentModelId;
-            const verifiedModel = getVerifiedModel(model.id);
-            const brokenModel = getBrokenModel(model.id);
-            const interactionLabel = getModelInteractionLabel(model.interactionMode);
-            const chatFormatLabel = getModelChatFormatLabel(model.chatFormat);
-
-            return (
-              <div
-                key={model.id}
-                className={`rounded-2xl border px-3 py-3 sm:px-4 ${
-                  verifiedModel
-                    ? "border-[#10a37f]/35 bg-[#1d2824]"
-                    : "border-white/[0.08] bg-[var(--inset)]"
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <a
-                          href={`https://huggingface.co/${model.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-w-0 items-center gap-1 text-[0.9375rem] font-semibold text-white transition-colors hover:text-[var(--mint)]"
-                        >
-                          <span className="truncate">{model.name}</span>
-                          <ExternalLink size={12} className="shrink-0" />
-                        </a>
-                        {verifiedModel && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full border border-[#10a37f]/30 bg-[#10a37f]/12 px-2 py-0.5 text-xs font-medium text-[var(--mint)]"
-                            title={verifiedModel.testedUrl ? `Personally tested at ${verifiedModel.testedUrl}` : "Personally tested"}
-                          >
-                            <BadgeCheck size={11} className="shrink-0" />
-                            Verified
-                          </span>
-                        )}
-                        {brokenModel && (
-                          <span
-                            className="inline-flex items-center gap-1 rounded-full border border-red-400/25 bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-200"
-                            title={brokenModel.reason}
-                          >
-                            <BadgeX size={11} className="shrink-0" />
-                            Broken
-                          </span>
-                        )}
-                        {active && (
-                          <span className="rounded-full border border-[#10a37f]/25 bg-[#10a37f]/10 px-2 py-0.5 text-xs font-medium text-[var(--mint)]">
-                            Current
-                          </span>
-                        )}
-                      </div>
-
-                      <p className="text-xs leading-5 text-[#ccc]">
-                        {model.isVisionModel ? "Chat with images" : interactionLabel} · {downloadSizeLabel ? "≈ " + downloadSizeLabel : "Size unknown"}
-                      </p>
-                      <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${compatibilityClasses(compatibility.tone)}`}>
-                        Device fit · {compatibility.label}
-                      </span>
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5 self-center">
-                      <button
-                        onClick={() => onSelectModel({
-                          id: model.id,
-                          revision: model.revision,
-                          supportsImages: model.isVisionModel,
-                          recommendedDevice: device,
-                          supportTier: "experimental",
-                          interactionMode: model.interactionMode,
-                          chatFormat: model.chatFormat,
-                        }, downloadSizeLabel)}
-                        disabled={disabled || active}
-                        aria-label={`${active ? "Selected" : "Use model"} ${model.id}`}
-                        title={active ? "Current model" : `Use ${model.name}`}
-                        className="llame-primary px-3 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {active ? "Selected" : "Use model"}
-                      </button>
-                    </div>
-                  </div>
-
-                  <details className="text-xs leading-5 text-[#bbb]">
-                    <summary className="cursor-pointer py-1 text-[#ccc]">Details</summary>
-                    <p className="wrap-anywhere">{model.id}</p>
-                    <p>{[parameterCountLabel, quantizationLabel, chatFormatLabel, model.pipelineTag].filter(Boolean).join(" · ")}</p>
-                    <p>{verifiedModel ? "Tested in llame. " : ""}{brokenModel?.reason ?? "Runtime support is experimental. Device fit estimates available memory."}</p>
-                    <p>{formatCompactNumber(model.downloads)} downloads · {formatCompactNumber(model.likes)} likes {updatedLabel && `· Updated ${updatedLabel}`}</p>
-                  </details>
-                </div>
-              </div>
-            );
-          })}
-
-          {!initialLoading && results.length > 0 && (
-            <div ref={loadMoreTriggerRef} className="flex min-h-8 items-center justify-center pt-1">
-              {loadingMore && (
-                <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--inset)] px-3 py-2 text-xs text-[#d0d0d0]">
-                  <Loader2 size={14} className="animate-spin text-[var(--mint)]" />
-                  <span>Loading more models…</span>
-                </div>
               )}
             </div>
-          )}
+            <button type="button" aria-label="Filter and sort" aria-expanded={showFilters} aria-controls="model-filters"
+              onClick={() => setShowFilters(!showFilters)}
+              className={`grid size-11 shrink-0 place-items-center rounded-xl hover:bg-white/10 aria-expanded:bg-white/10 ${fitOnly || (showHub && sort !== "relevance") ? "text-[var(--mint)]" : "text-[var(--secondary)]"}`}>
+              <SlidersHorizontal size={19} />
+            </button>
+          </div>
+          <div hidden={!showFilters} id="model-filters">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 text-sm text-[var(--secondary)]">
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" className="size-4 accent-[var(--mint)]" checked={fitOnly}
+                  onChange={event => setFitOnly(event.target.checked)} />
+                Likely to fit this device
+              </label>
+              {showHub && (
+                <select aria-label="Sort Hugging Face results" value={sort}
+                  onChange={event => { resetResults(); setSort(event.target.value as ModelBrowserSort); }}
+                  className="rounded-lg bg-[var(--inset)] p-2 text-white">
+                  {SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select>
+              )}
+            </div>
+          </div>
+          {webgpuSupported === false && <p role="status" className="pt-2 text-sm text-amber-200">This browser needs WebGPU to run models.</p>}
         </div>
+
+        <div ref={list} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 sm:px-3">
+          {term ? group("In llame", local) : (
+            <>
+              {group("Lightweight chat", local.filter(model => getModelPreset(model.id)?.lightweight))}
+              {group("More options", local.filter(model => !getModelPreset(model.id)?.lightweight))}
+            </>
+          )}
+          {showHub && group("Hugging Face", remote)}
+          <div className="text-center text-sm text-[var(--secondary)]">
+            {showHub && loading ? (
+              <p role="status" className="flex items-center justify-center gap-2 py-5">
+                <Loader2 className="animate-spin" size={16} /> Searching Hugging Face…
+              </p>
+            ) : showHub && error ? (
+              <p role="alert" className="py-5">Couldn’t reach Hugging Face.{" "}
+                <button type="button" className="text-[var(--mint)]" onClick={() => setRetry(retry + 1)}>Retry search</button>
+              </p>
+            ) : (
+              <>
+                {!local.length && !remote.length && (
+                  <p role="status" className="pt-8">
+                    {nextCursor ? "No matches on this page." : "No matching models found."}
+                  </p>
+                )}
+                {showHub && nextCursor && (
+                  <button type="button" onClick={() => setCursor(nextCursor)} className="p-3 text-[var(--mint)]">Show more models</button>
+                )}
+              </>
+            )}
+            {fitOnly && <button type="button" className="p-3 text-[var(--mint)]" onClick={() => setFitOnly(false)}>Clear device filter</button>}
+          </div>
+        </div>
+        <button type="button" className="flex min-h-12 shrink-0 items-center justify-center gap-2 border-t border-white/10 text-sm font-medium text-[var(--mint)] transition-colors hover:bg-white/5"
+          onClick={() => {
+            changeSearch("", !showHub);
+            setShowFilters(false);
+            setFitOnly(false);
+            setSort("relevance");
+            search.current?.focus();
+          }}>
+          {showHub ? <><ArrowLeft size={16} /> Back to picks</> : <>Browse Hugging Face <ArrowRight size={16} /></>}
+        </button>
       </div>
     </dialog>
   );

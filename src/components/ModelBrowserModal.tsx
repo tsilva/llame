@@ -64,7 +64,7 @@ function formatDateLabel(value: string | null) {
 function compatibilityClasses(tone: ReturnType<typeof assessModelCompatibility>["tone"]) {
   switch (tone) {
     case "green":
-      return "border-[#10a37f]/30 bg-[#10a37f]/12 text-[#7ee7c7]";
+      return "border-[#10a37f]/30 bg-[#10a37f]/12 text-[var(--mint)]";
     case "emerald":
       return "border-emerald-400/20 bg-emerald-400/10 text-emerald-200";
     case "amber":
@@ -85,7 +85,7 @@ function BrowserProfileLine({ device, webgpuSupported, profile }: {
   ];
 
   return (
-    <p className="text-xs leading-5 text-[#8e8e8e]">
+    <p className="text-xs leading-5 text-[var(--secondary)]">
       {parts.join(" · ")}
     </p>
   );
@@ -150,14 +150,14 @@ function SelectControl<T extends string>({
 }) {
   return (
     <label className="min-w-0 flex-1 space-y-1">
-      <span className="block text-[11px] font-medium uppercase tracking-[0.16em] text-[#aaa]">
+      <span className="block text-xs font-medium text-[var(--secondary)]">
         {label}
       </span>
       <span className="relative block">
         <select
           value={value}
           onChange={(event) => onChange(event.target.value as T)}
-          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#212121] py-2.5 pl-2 pr-7 text-xs sm:text-sm text-[#ececec] outline-none transition-colors focus:border-[#10a37f]/40"
+          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[var(--inset)] py-2.5 pl-2 pr-7 text-xs sm:text-sm text-[#ececec] outline-none transition-colors focus:border-[var(--mint)]"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -335,21 +335,21 @@ export function ModelBrowserModal({
 
   return (
     <dialog ref={dialog} onCancel={onClose} aria-labelledby="model-browser-title"
-      className="m-0 h-dvh w-screen max-h-none max-w-none text-inherit fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-backdrop-enter"
+      className="m-0 h-dvh w-screen max-h-none max-w-none text-inherit fixed inset-0 z-[110] flex items-center justify-center bg-black/45 backdrop-blur-sm animate-backdrop-enter"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="mx-3 flex min-w-0 max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#2f2f2f] shadow-2xl shadow-black/40 animate-modal-enter">
+      <div className="mx-3 flex min-w-0 max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden llame-surface animate-modal-enter">
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
           <div className="space-y-1">
-            <h2 id="model-browser-title" className="text-lg font-medium text-[#ececec]">Choose a model</h2>
+            <h2 id="model-browser-title" className="text-xl font-semibold tracking-tight text-white">Choose a model</h2>
             <BrowserProfileLine device={device} webgpuSupported={webgpuSupported} profile={profile} />
           </div>
           <Tooltip label="Close model browser" align="end">
             <button
               onClick={onClose}
-              className="rounded-lg p-1 text-[#8e8e8e] transition-colors duration-150 hover:bg-[#424242] hover:text-[#ececec]"
+              className="rounded-full bg-white/5 p-2 text-[var(--secondary)] transition-colors duration-150 hover:bg-[#424242] hover:text-[#ececec]"
               aria-label="Close model browser"
             >
               <X size={20} />
@@ -359,7 +359,7 @@ export function ModelBrowserModal({
 
         <div className="border-b border-white/[0.08] px-3 py-3 sm:px-5 sm:py-4">
           <div className="space-y-3">
-            <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#212121] px-3.5 py-3 focus-within:border-[#10a37f]/40">
+            <label className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-3.5 py-3 focus-within:border-[var(--mint)]">
               <Search size={18} className="text-[#aaa]" />
               <input
                 value={query}
@@ -387,7 +387,7 @@ export function ModelBrowserModal({
             </div>
 
             {hasActiveFilters && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[#212121] px-3.5 py-2.5 text-xs text-[#8e8e8e]">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-3.5 py-2.5 text-xs text-[var(--secondary)]">
                 <span>Filters are narrowing the current results.</span>
                 <button
                   type="button"
@@ -404,8 +404,8 @@ export function ModelBrowserModal({
 
         <div ref={resultsContainerRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3 sm:px-5 sm:py-4 scrollbar-thin">
           {initialLoading && (
-            <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[#212121] px-4 py-4 text-sm text-[#b4b4b4]" role="status" aria-live="polite">
-              <Loader2 size={16} className="animate-spin text-[#10a37f]" />
+            <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-[var(--inset)] px-4 py-4 text-sm text-[#b4b4b4]" role="status" aria-live="polite">
+              <Loader2 size={16} className="animate-spin text-[var(--mint)]" />
               <span>Searching Hugging Face ONNX models…</span>
             </div>
           )}
@@ -427,7 +427,7 @@ export function ModelBrowserModal({
           )}
 
           {!initialLoading && !error && displayedResults.length === 0 && (
-            <div className="rounded-xl border border-white/[0.08] bg-[#212121] px-4 py-5 text-sm text-[#8e8e8e]">
+            <div className="rounded-xl border border-white/[0.08] bg-[var(--inset)] px-4 py-5 text-sm text-[var(--secondary)]">
               {results.length === 0
                 ? "No browser-ready ONNX LLMs or VLMs matched that search."
                 : "No models matched the current filters. Try widening the fit filter."}
@@ -449,10 +449,10 @@ export function ModelBrowserModal({
             return (
               <div
                 key={model.id}
-                className={`rounded-xl border px-3 py-2.5 ${
+                className={`rounded-2xl border px-3 py-3 sm:px-4 ${
                   verifiedModel
                     ? "border-[#10a37f]/35 bg-[#1d2824]"
-                    : "border-white/[0.08] bg-[#212121]"
+                    : "border-white/[0.08] bg-[var(--inset)]"
                 }`}
               >
                 <div className="space-y-2">
@@ -463,14 +463,14 @@ export function ModelBrowserModal({
                           href={`https://huggingface.co/${model.id}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-[#ececec] transition-colors hover:text-white"
+                          className="inline-flex min-w-0 items-center gap-1 text-[0.9375rem] font-semibold text-white transition-colors hover:text-[var(--mint)]"
                         >
                           <span className="truncate">{model.name}</span>
                           <ExternalLink size={12} className="shrink-0" />
                         </a>
                         {verifiedModel && (
                           <span
-                            className="inline-flex items-center gap-1 rounded-full border border-[#10a37f]/30 bg-[#10a37f]/12 px-2 py-0.5 text-[10px] font-medium text-[#7ee7c7]"
+                            className="inline-flex items-center gap-1 rounded-full border border-[#10a37f]/30 bg-[#10a37f]/12 px-2 py-0.5 text-xs font-medium text-[var(--mint)]"
                             title={verifiedModel.testedUrl ? `Personally tested at ${verifiedModel.testedUrl}` : "Personally tested"}
                           >
                             <BadgeCheck size={11} className="shrink-0" />
@@ -479,7 +479,7 @@ export function ModelBrowserModal({
                         )}
                         {brokenModel && (
                           <span
-                            className="inline-flex items-center gap-1 rounded-full border border-red-400/25 bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-200"
+                            className="inline-flex items-center gap-1 rounded-full border border-red-400/25 bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-200"
                             title={brokenModel.reason}
                           >
                             <BadgeX size={11} className="shrink-0" />
@@ -487,7 +487,7 @@ export function ModelBrowserModal({
                           </span>
                         )}
                         {active && (
-                          <span className="rounded-full border border-[#10a37f]/25 bg-[#10a37f]/10 px-2 py-0.5 text-[10px] font-medium text-[#7ee7c7]">
+                          <span className="rounded-full border border-[#10a37f]/25 bg-[#10a37f]/10 px-2 py-0.5 text-xs font-medium text-[var(--mint)]">
                             Current
                           </span>
                         )}
@@ -515,7 +515,7 @@ export function ModelBrowserModal({
                         disabled={disabled || active}
                         aria-label={`${active ? "Selected" : "Use model"} ${model.id}`}
                         title={active ? "Current model" : `Use ${model.name}`}
-                        className="rounded-lg bg-[#10a37f] px-3 py-2.5 text-xs font-semibold text-[#081412] transition-colors hover:bg-[#14b38c] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="llame-primary px-3 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {active ? "Selected" : "Use model"}
                       </button>
@@ -537,8 +537,8 @@ export function ModelBrowserModal({
           {!initialLoading && results.length > 0 && (
             <div ref={loadMoreTriggerRef} className="flex min-h-8 items-center justify-center pt-1">
               {loadingMore && (
-                <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#212121] px-3 py-2 text-xs text-[#d0d0d0]">
-                  <Loader2 size={14} className="animate-spin text-[#10a37f]" />
+                <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[var(--inset)] px-3 py-2 text-xs text-[#d0d0d0]">
+                  <Loader2 size={14} className="animate-spin text-[var(--mint)]" />
                   <span>Loading more models…</span>
                 </div>
               )}

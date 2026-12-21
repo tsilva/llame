@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatInterface } from "@/components/ChatInterface";
 import { ChatMessage, ProgressInfo, TokenizationResultItem, TotalProgressInfo } from "@/types";
@@ -26,11 +26,15 @@ const baseMessages: ChatMessage[] = [
 
 function renderChatInterface({
   messages = baseMessages,
+  onSend = vi.fn(),
+  interactionMode = "chat",
   showRawConversation = false,
   showTokenization = false,
   tokenize = vi.fn(),
 }: {
   messages?: ChatMessage[];
+  onSend?: (text: string, images?: string[], onSent?: () => void) => void;
+  interactionMode?: "chat" | "completion";
   showRawConversation?: boolean;
   showTokenization?: boolean;
   tokenize?: (
@@ -48,12 +52,12 @@ function renderChatInterface({
       processingMessage=""
       isModelLoaded
       modelId="onnx-community/Qwen2.5-0.5B-Instruct"
-      interactionMode="chat"
+      interactionMode={interactionMode}
       isLoading={false}
       loadingProgress={new Map<string, ProgressInfo>()}
       loadingTotalProgress={null as TotalProgressInfo | null}
       loadingMessage=""
-      onSend={vi.fn()}
+      onSend={onSend}
       onStop={vi.fn()}
       tps={0}
       numTokens={0}
@@ -86,6 +90,26 @@ describe("ChatInterface", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the branded text-only suggestions usable without replacing a draft", async () => {
+    const onSend = vi.fn();
+    await act(async () => { renderChatInterface({ messages: [], onSend }); });
+
+    expect(screen.getByRole("img", { name: "llame" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try a sample book page" })).toBeNull();
+    const prompt = "Code bubble sort in Python";
+    fireEvent.click(screen.getByRole("button", { name: prompt }));
+    expect(onSend).toHaveBeenCalledWith(prompt, undefined, expect.any(Function));
+    expect(screen.getByRole("textbox")).toHaveValue(prompt);
+    expect(screen.getByRole("button", { name: "What is the meaning of life?" })).toBeDisabled();
+  });
+
+  it("shows continuation prompts instead of chat examples for base models", async () => {
+    await act(async () => { renderChatInterface({ messages: [], interactionMode: "completion" }); });
+    expect(screen.getByRole("heading", { name: "Continue a piece of text" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Once upon a time" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Code bubble sort in Python" })).toBeNull();
   });
 
   it("requests tokenization for source-mode debug fields", async () => {

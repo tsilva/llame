@@ -129,7 +129,7 @@ export function ThinkingBlock({ thinking, isGenerating, isComplete, isStreaming 
           aria-expanded={isExpanded}
           className={`flex items-center gap-2 py-1 text-sm transition-colors ${
             isThinkingInProgress ? "cursor-default" : "cursor-pointer hover:text-[#ececec]"
-          } ${isThinkingInProgress ? "text-[#b4b4b4]" : "text-[#8e8e8e]"}`}
+          } ${isThinkingInProgress ? "text-[var(--mint)]" : "text-[var(--secondary)]"}`}
         >
           {isThinkingInProgress ? <Spinner /> : null}
           <span>{label}</span>
@@ -146,12 +146,12 @@ export function ThinkingBlock({ thinking, isGenerating, isComplete, isStreaming 
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`mt-2 border-l-2 border-white/[0.08] pl-3 sm:pl-4 ${
+          className={`mt-2 border-l-2 border-[#67ffae]/35 pl-3 sm:pl-4 ${
             isThinkingInProgress ? "max-h-[150px] sm:max-h-[200px] overflow-y-auto" : ""
           }`}
           style={{ scrollbarWidth: "thin", scrollbarColor: "rgba(255,255,255,0.08) transparent" }}
         >
-          <div className="text-sm text-[#8e8e8e]">
+          <div className="text-sm text-[var(--secondary)]">
             <MarkdownRenderer content={thinking} isStreaming={isStreaming} muted />
           </div>
         </div>

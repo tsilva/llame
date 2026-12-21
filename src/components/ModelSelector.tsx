@@ -5,14 +5,13 @@ import { BadgeX, ChevronDown, Check } from "lucide-react";
 import { getBrokenModel } from "@/config/verifiedModels";
 import { DEFAULT_MODEL, getModelDisplayName, MODEL_PRESETS, ModelPreset } from "@/lib/constants";
 import { getModelInteractionLabel } from "@/lib/modelInteraction";
-import { InferenceDevice, ModelInteractionMode, ModelSelection } from "@/types";
+import { ModelInteractionMode, ModelSelection } from "@/types";
 import { Tooltip } from "./Tooltip";
 
 interface ModelSelectorProps {
   isLoading: boolean;
   loadedModel: string | null;
   loadedPrecision: string | null;
-  device: InferenceDevice;
   webgpuSupported: boolean | null;
   model: ModelSelection;
   interactionMode: ModelInteractionMode;
@@ -36,7 +35,6 @@ export function ModelSelector({
   isLoading,
   loadedModel,
   loadedPrecision,
-  device,
   webgpuSupported,
   model,
   interactionMode,
@@ -86,7 +84,7 @@ export function ModelSelector({
   const runtimeLabel = webgpuSupported === null
     ? "Checking..."
     : webgpuSupported
-      ? device.toUpperCase()
+      ? "WebGPU"
       : "WebGPU unavailable";
   const interactionLabel = getModelInteractionLabel(interactionMode);
 
@@ -112,10 +110,10 @@ export function ModelSelector({
           disabled={disabled}
           aria-haspopup="menu"
           aria-expanded={open}
-          className="flex min-w-0 max-w-full items-center gap-1.5 rounded-lg px-2 py-2.5 text-sm text-[#ececec] hover:bg-[#2f2f2f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="flex min-w-0 max-w-full items-center gap-2 rounded-lg px-2 py-2.5 text-sm xl:text-base 2xl:text-lg text-[#f5f5f7] hover:bg-[#2f2f2f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <span
-            className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+            className={`inline-block size-2 xl:size-3 shrink-0 rounded-full ${
               isLoading
                 ? "bg-amber-400 animate-pulse"
                 : isModelReady
@@ -123,20 +121,20 @@ export function ModelSelector({
                   : "bg-[#8e8e8e]"
             }`}
           />
-          <span className="min-w-0 max-w-[190px] truncate">
+          <span className="min-w-0 max-w-[190px] truncate font-medium">
             {displayModel}
           </span>
           {loadedPrecision && !isLoading && (
-            <span className="hidden lg:inline whitespace-nowrap text-xs text-[#aaa] ml-1">
+            <span className="hidden lg:inline whitespace-nowrap text-sm 2xl:text-lg text-[#c5c5ca] ml-1">
               · {loadedPrecision}
             </span>
           )}
           {interactionMode === "completion" && !isLoading && (
-            <span className="hidden lg:inline whitespace-nowrap text-xs text-[#aaa] ml-1">
+            <span className="hidden lg:inline whitespace-nowrap text-sm 2xl:text-lg text-[#c5c5ca] ml-1">
               · {interactionLabel}
             </span>
           )}
-          <span className="hidden lg:inline whitespace-nowrap text-xs text-[#aaa] ml-1">
+          <span className="hidden lg:inline whitespace-nowrap text-sm 2xl:text-lg text-[#c5c5ca] ml-1">
             · {runtimeLabel}
           </span>
           <ChevronDown size={14} className={`shrink-0 text-[#aaa] ml-0.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
@@ -144,7 +142,7 @@ export function ModelSelector({
       </Tooltip>
 
       {open && (
-        <div className="fixed inset-x-3 top-14 z-50 mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto md:absolute md:inset-x-auto md:left-0 md:top-full md:w-[320px] rounded-xl border border-white/[0.08] bg-[#2f2f2f] py-1 shadow-2xl shadow-black/40 animate-fade-in" role="menu">
+        <div className="fixed inset-x-3 top-14 z-50 mt-1 max-h-[calc(100dvh-5rem)] overflow-y-auto md:absolute md:inset-x-auto md:left-0 md:top-full md:w-[360px] llame-surface p-2 animate-fade-in" role="menu">
           {[...MODEL_PRESETS].sort((a,b) => Number(b.id === DEFAULT_MODEL) - Number(a.id === DEFAULT_MODEL)).map((preset) => (
             <PresetMenuItem
               key={preset.id}
@@ -164,7 +162,7 @@ export function ModelSelector({
             }}
             role="menuitem"
             title="Browse more models"
-            className="flex w-full items-center gap-2 px-3 py-2 text-sm text-[#ececec] hover:bg-[#424242] transition-colors"
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-3 text-sm font-medium text-[var(--mint)] hover:bg-white/10 transition-colors"
           >
             <span className="w-[14px]" />
             <span>More models…</span>
@@ -192,13 +190,13 @@ function PresetMenuItem({
       role="menuitemradio"
       aria-checked={selected}
       title={`Use ${preset.label}`}
-      className="flex w-full items-start gap-2 px-3 py-2.5 text-left text-sm text-[#ececec] hover:bg-[#424242] transition-colors"
+      className="flex w-full items-start gap-2 rounded-xl px-3 py-2.5 text-left text-[0.9375rem] text-white aria-checked:bg-white/[0.06] hover:bg-white/10 focus-visible:-outline-offset-2 transition-colors"
     >
-      <Check size={14} className={`mt-0.5 shrink-0 ${selected ? "text-[#10a37f]" : "invisible"}`} />
+      <Check size={14} className={`mt-0.5 shrink-0 ${selected ? "text-[var(--mint)]" : "invisible"}`} />
       <span className="min-w-0">
         <span className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="truncate">{preset.label}</span>
-          {preset.id === DEFAULT_MODEL && <span className="text-xs text-[#62d7b4]">Recommended</span>}
+          {preset.id === DEFAULT_MODEL && <span className="text-xs text-[var(--mint)]">Recommended</span>}
           {brokenModel && (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-red-400/25 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-medium text-red-200"

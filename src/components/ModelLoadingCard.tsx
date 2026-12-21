@@ -1,7 +1,8 @@
 "use client";
 
+import { LlameIcon } from "./LlameIcon";
 import { ProgressInfo, TotalProgressInfo } from "@/types";
-import { Sparkles, Loader2, ChevronDown, ChevronUp } from "lucide-react";
+import { Loader2, ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 interface ModelLoadingCardProps {
@@ -40,36 +41,34 @@ export function ModelLoadingCard({
   return (
     <div className="flex gap-3 animate-fade-in" role="status" aria-live="polite">
       {/* Avatar */}
-      <div className="mt-1 flex-shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-[#10a37f]">
-        <Sparkles size={14} className="text-white" />
-      </div>
+      <LlameIcon className="size-8 shrink-0 sm:size-9" />
 
       <div className="min-w-0 flex-1">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#2f2f2f] p-3 sm:p-4 max-w-md">
+        <div className="llame-surface p-4 sm:p-5 max-w-lg">
           {/* Header */}
           <div className="flex items-center gap-2 mb-3">
-            <Loader2 size={16} className="text-[#10a37f] animate-spin" />
-            <span className="text-sm font-medium text-[#ececec]">
+            <Loader2 size={16} className="text-[var(--mint)] animate-spin" />
+            <span className="min-w-0 wrap-anywhere text-sm font-semibold text-white">
               {preparing ? "Preparing model" : "Loading"} · {displayModelName}
             </span>
-            {onCancel && <button className="ml-auto rounded-lg border border-white/20 px-3 py-2 text-sm text-white hover:bg-white/10" onClick={onCancel}>Cancel</button>}
+            {onCancel && <button className="ml-auto shrink-0 rounded-xl bg-white/[0.06] px-3 py-2 text-sm text-white hover:bg-white/10" onClick={onCancel}>Cancel</button>}
           </div>
 
           {/* Message */}
-          <div className="text-xs text-[#8e8e8e] mb-3">{preparing ? "Getting ready to respond on your device…" : message}</div>
+          <div className="text-xs text-[var(--secondary)] mb-3">{preparing ? "Getting ready to respond on your device…" : message}</div>
 
           {!preparing && entries.length > 0 && (
             <>
               {/* Overall progress */}
               {hasOverallProgress && (
                 <div className="mb-3">
-                  <div className="mb-1 flex justify-between text-xs text-[#8e8e8e]">
+                  <div className="mb-1 flex justify-between text-xs text-[var(--secondary)]">
                     <span>Download</span>
                     <span>{overallPercent.toFixed(0)}%</span>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-white/5">
                     <div
-                      className="h-full rounded-full bg-[#10a37f] transition-all duration-200"
+                      className="h-full rounded-full bg-[var(--mint)] transition-all duration-200"
                       style={{ width: `${overallPercent}%` }}
                     />
                   </div>
@@ -81,7 +80,7 @@ export function ModelLoadingCard({
                 onClick={() => setShowDetails(!showDetails)}
                 aria-expanded={showDetails}
                 title={showDetails ? "Hide download details" : "Show download details"}
-                className="flex items-center gap-1 text-xs text-[#8e8e8e] hover:text-[#ececec] transition-colors mb-2"
+                className="flex items-center gap-1 text-xs text-[var(--secondary)] hover:text-[#ececec] transition-colors mb-2"
               >
                 {showDetails ? (
                   <>
@@ -101,13 +100,13 @@ export function ModelLoadingCard({
                 <div className="space-y-1.5 max-h-[120px] overflow-y-auto overflow-x-hidden mb-2">
                   {normalizedProgress.map((p) => (
                     <div key={p.file} className="text-xs">
-                      <div className="mb-0.5 flex justify-between text-[#8e8e8e]">
+                      <div className="mb-0.5 flex justify-between text-[var(--secondary)]">
                         <span className="max-w-[140px] sm:max-w-[200px] truncate">{p.file}</span>
                         <span>{p.progress.toFixed(0)}%</span>
                       </div>
                       <div className="h-1 overflow-hidden rounded-full bg-white/5">
                         <div
-                          className="h-full rounded-full bg-[#10a37f]/60 transition-all duration-200"
+                          className="h-full rounded-full bg-[var(--mint)]/60 transition-all duration-200"
                           style={{ width: `${p.progress}%` }}
                         />
                       </div>
@@ -118,7 +117,7 @@ export function ModelLoadingCard({
 
               {/* Total size */}
               {hasOverallProgress && (
-                <div className="text-center text-xs text-[#8e8e8e]">
+                <div className="text-center text-xs text-[var(--secondary)]">
                   {formatBytes(loadedBytes)} / {formatBytes(totalBytes)}
                 </div>
               )}
@@ -126,7 +125,7 @@ export function ModelLoadingCard({
           )}
 
           {!preparing && entries.length === 0 && (
-            <div className="flex items-center gap-2 text-xs text-[#8e8e8e]">
+            <div className="flex items-center gap-2 text-xs text-[var(--secondary)]">
               <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#10a37f] border-t-transparent" />
               <span>Preparing download...</span>
             </div>

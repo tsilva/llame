@@ -1,5 +1,6 @@
 "use client";
 
+import { LlameIcon } from "./LlameIcon";
 import dynamic from "next/dynamic";
 import {
   useRef,
@@ -28,7 +29,10 @@ import {
   compressImage,
   isAcceptedImageFile,
 } from "@/lib/imageUtils";
-import { Sparkles, ArrowUp, Square, ImagePlus, X, Brain } from "lucide-react";
+import {
+  ArrowUp, Atom, BookOpen, Brain, ChevronRight, Code2, ImagePlus, Lightbulb,
+  Orbit, PenLine, Square, Telescope, X, type LucideIcon,
+} from "lucide-react";
 import { TokenizedTextarea } from "./TokenizedTextarea";
 import { Tooltip } from "./Tooltip";
 import type { RawTokenizedTokens } from "./ChatMessage";
@@ -85,6 +89,7 @@ interface PendingImage {
 
 interface Suggestion {
   text: string;
+  icon: LucideIcon;
   prompt?: string;
   image?: string;
 }
@@ -96,21 +101,22 @@ const ChatMessage = dynamic(
 const BOOK_PAGE_IMAGE_URL = "/book_page.png";
 
 const STATIC_SUGGESTIONS: Suggestion[] = [
-  { text: "Explain quantum computing in simple terms" },
-  { text: "Code bubble sort in Python" },
-  { text: "What is the meaning of life?" },
+  { text: "Explain quantum computing in simple terms", icon: Atom },
+  { text: "Code bubble sort in Python", icon: Code2 },
+  { text: "What is the meaning of life?", icon: Lightbulb },
   {
     text: "Try a sample book page",
+    icon: BookOpen,
     prompt: "Transcribe this page as plain text. Keep the line breaks and paragraphs.",
     image: BOOK_PAGE_IMAGE_URL,
   },
 ];
 
 const COMPLETION_SUGGESTIONS: Suggestion[] = [
-  { text: "Once upon a time" },
-  { text: "The future of browser-based AI is" },
-  { text: "Write a short product tagline for" },
-  { text: "In a world where" },
+  { text: "Once upon a time", icon: BookOpen },
+  { text: "The future of browser-based AI is", icon: Telescope },
+  { text: "Write a short product tagline for", icon: PenLine },
+  { text: "In a world where", icon: Orbit },
 ];
 
 const INPUT_TOKENIZATION_ID = "__input__";
@@ -440,7 +446,7 @@ export function ChatInterface({
       {/* Drag overlay */}
       {allowImageInputs && isDragging && (
         <div className="absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[#10a37f] bg-[#10a37f]/10 pointer-events-none">
-          <p className="text-[#10a37f] text-lg font-medium" role="status" aria-live="polite">
+          <p className="text-[var(--mint)] text-lg font-medium" role="status" aria-live="polite">
             Drop images here
           </p>
         </div>
@@ -453,19 +459,21 @@ export function ChatInterface({
         className="flex-1 overflow-y-auto scrollbar-thin"
       >
         {!hasMessages && !isLoading && (
-          <div className="flex min-h-full flex-col items-center justify-center px-4 py-6">
-            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-full bg-[#10a37f]">
-              <Sparkles size={24} className="text-white" />
-            </div>
-            <h1 className="mb-3 max-w-[700px] text-center text-2xl font-semibold text-[#ececec] md:text-3xl">
+          <div className="chat-welcome flex min-h-full flex-col items-center justify-center px-4 py-5 text-center lg:pb-[clamp(1.25rem,calc(20dvh-6rem),5.5rem)]">
+            <LlameIcon
+              alt="llame"
+              size={112}
+              className="mb-3 size-20 sm:mb-4 sm:size-[clamp(5rem,12dvh,7rem)]"
+            />
+            <h1 className="text-balance text-[clamp(1.5rem,2.55vw,2.6875rem)] leading-tight font-bold tracking-normal text-white">
               {isCompletionMode ? "Continue a piece of text" : "What would you like to explore?"}
             </h1>
-            <p className="mb-6 max-w-lg text-center text-sm leading-6 text-[#b4b4b4]">
+            <p className="mt-3 mb-7 text-balance text-[clamp(0.9375rem,1.5vw,1.5625rem)] leading-snug text-[var(--secondary)] sm:mb-[clamp(1.75rem,5dvh,3rem)]">
               {isCompletionMode ? "Write the beginning and the model will continue it." : "Ask a question or try an example. Your chat stays on this device."}
               {isCompletionMode && <button className="ml-2 text-[#62d7b4] hover:underline" onClick={onSwitchToChat}>Switch to chat</button>}
             </p>
-            <div className="grid max-w-[500px] grid-cols-1 sm:grid-cols-2 gap-2">
-              {suggestions.map((s: Suggestion) => (
+            <div className="chat-suggestions llame-surface grid w-full overflow-hidden text-left">
+              {suggestions.map(({ icon: Icon, ...s }) => (
                 <button
                   key={s.text}
                   onClick={() => {
@@ -475,13 +483,13 @@ export function ChatInterface({
                     send(text, s.image ? [s.image] : undefined);
                   }}
                   disabled={isGenerating || Boolean(input) || activePendingImages.length > 0 || s.image === BOOK_PAGE_IMAGE_URL}
-                  className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-left text-sm text-[#ddd] hover:border-[#62d7b4]/50 hover:bg-[#2f2f2f] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center text-left text-[#f5f5f7] transition-colors enabled:hover:bg-white/[0.06] enabled:active:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {s.image && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={BOOK_PAGE_IMAGE_URL} alt="" width={26} height={34} className="rounded-sm" />
-                  )}
-                  {s.text}
+                  <span className="llame-tile chat-suggestion-icon">
+                    <Icon aria-hidden="true" strokeWidth={1.7} />
+                  </span>
+                  <span className="min-w-0 flex-1 text-balance wrap-anywhere">{s.text}</span>
+                  <ChevronRight className="shrink-0 text-white/55" aria-hidden="true" size={22} />
                 </button>
               ))}
             </div>
@@ -535,9 +543,7 @@ export function ChatInterface({
             {/* Processing indicator - shown when processing images */}
             {isProcessing && (
               <div className="flex gap-3 animate-fade-in">
-                <div className="mt-1 flex-shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-[#10a37f]">
-                  <Sparkles size={14} className="text-white" />
-                </div>
+                <LlameIcon className="size-8 shrink-0 sm:size-9" />
                 <div className="flex items-center gap-2 py-3 text-sm text-[#b4b4b4]" role="status" aria-live="polite">
                   <span className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-[#b4b4b4] border-t-transparent" />
                   <span>{processingMessage}</span>
@@ -550,8 +556,8 @@ export function ChatInterface({
       </div>
 
       {/* Input area */}
-      <div className="mx-auto w-full max-w-[768px] px-3 pb-3 pt-2 md:px-4 md:pb-4">
-        <div className="rounded-3xl border border-white/15 bg-[#303030] px-3 py-3 shadow-lg focus-within:border-[#62d7b4]/70 sm:px-4">
+      <div className="mx-auto w-full max-w-[clamp(48rem,61vw,64rem)] shrink-0 px-3 pb-3 pt-2 md:px-4 md:pb-7">
+        <div className="llame-surface chat-composer px-2 py-2 focus-within:outline-1 focus-within:outline-white/25 sm:px-5 sm:py-3 2xl:py-4">
           {/* Image previews inside pill */}
           {activePendingImages.length > 0 && (
             <div className="mb-2 flex max-h-[20dvh] flex-wrap gap-3 overflow-y-auto p-2">
@@ -581,7 +587,7 @@ export function ChatInterface({
             </div>
           )}
 
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-1 sm:gap-4">
             <input
               type="file"
               ref={fileInputRef}
@@ -597,10 +603,10 @@ export function ChatInterface({
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isLoading || activePendingImages.length >= MAX_PENDING_IMAGES || isGenerating}
-                  className="mb-0.5 rounded-lg p-1.5 text-[#8e8e8e] hover:text-[#ececec] transition-colors disabled:opacity-40"
+                  className="rounded-xl p-2 text-[#ddd] hover:bg-white/10 transition-colors disabled:opacity-40"
                   aria-label="Upload images"
                 >
-                  <ImagePlus size={20} />
+                  <ImagePlus size={24} strokeWidth={1.65} />
                 </button>
               </Tooltip>
             )}
@@ -610,12 +616,13 @@ export function ChatInterface({
                 <button
                   onClick={onToggleThinking}
                   disabled={isGenerating}
-                  className={`mb-0.5 rounded-lg p-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                    thinkingEnabled ? "text-[#10a37f] hover:text-[#10a37f]" : "text-[#8e8e8e] hover:text-[#ececec]"
+                  aria-pressed={thinkingEnabled}
+                  className={`rounded-xl p-2 transition-colors hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    thinkingEnabled ? "text-[#62d7b4]" : "text-[#ddd]"
                   }`}
                   aria-label={thinkingEnabled ? "Disable thinking mode" : "Enable thinking mode"}
                 >
-                  <Brain size={20} />
+                  <Brain size={24} strokeWidth={1.65} />
                 </button>
               </Tooltip>
             )}
@@ -639,7 +646,7 @@ export function ChatInterface({
                 <button
                   onClick={onStop}
                   aria-label="Stop generation"
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white transition-colors hover:bg-gray-200"
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-white transition-colors hover:bg-gray-200"
                 >
                   <Square size={14} className="text-[#212121]" fill="#212121" />
                 </button>
@@ -650,16 +657,16 @@ export function ChatInterface({
                   onClick={handleSend}
                   disabled={isLoading || isProcessing || (!input.trim() && activePendingImages.length === 0)}
                   aria-label="Send message"
-                  className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white transition-colors hover:bg-gray-200 disabled:bg-[#424242] disabled:text-[#8e8e8e]"
+                  className="chat-send grid size-10 shrink-0 place-items-center rounded-full bg-white transition-colors hover:bg-gray-200 disabled:bg-[#808083]"
                 >
-                  <ArrowUp size={18} className="text-[#212121]" />
+                  <ArrowUp size={22} className="text-[#212121]" />
                 </button>
               </Tooltip>
             )}
           </div>
         </div>
 
-        <p className="mt-2 text-center text-xs text-[#8e8e8e]">
+        <p className="mt-2 text-center text-xs text-[#b9b9be] md:mt-4 md:text-sm 2xl:mt-5 2xl:text-lg">
           {isLoading
             ? `Loading ${modelName}...`
             : needsLoad

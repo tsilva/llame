@@ -2,6 +2,8 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
+import { LlameIcon } from "@/components/LlameIcon";
+import "./base.css";
 
 export default function GlobalError({
   error,
@@ -22,20 +24,21 @@ export default function GlobalError({
 
   return (
     <html lang="en" className="dark">
-      <body className="flex min-h-screen items-center justify-center bg-[#212121] px-4 text-[#ececec]">
-        <div className="max-w-md rounded-2xl border border-red-500/20 bg-[#2f2f2f] p-6 text-center">
-          <h1 className="text-xl font-semibold">Something went wrong</h1>
-          <p className="mt-2 text-sm text-[#b4b4b4]">
+      <body className="llame-fallback">
+        <section className="llame-surface">
+          <LlameIcon size={72} alt="llame" />
+          <h1>Something went wrong</h1>
+          <p>
             The client hit an unexpected error. You can retry without leaving the page.
           </p>
           <button
             onClick={reset}
             title="Retry"
-            className="mt-4 rounded-lg bg-[#10a37f] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#14b38c]"
+            className="llame-primary"
           >
             Retry
           </button>
-        </div>
+        </section>
       </body>
     </html>
   );

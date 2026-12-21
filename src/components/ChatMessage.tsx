@@ -1,5 +1,6 @@
 "use client";
 
+import { LlameIcon } from "./LlameIcon";
 import { useState, useEffect, useRef, type RefObject } from "react";
 import {
   ChatMessage as ChatMessageType,
@@ -11,7 +12,7 @@ import { ThinkingBlock } from "./ThinkingBlock";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { TokenizedText } from "./TokenizedText";
 import { Tooltip } from "./Tooltip";
-import { Check, Pencil, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 
 const MESSAGE_ACTION_ICON_SIZE = 16;
 
@@ -164,7 +165,7 @@ export function ChatMessage({
             {isEditing ? (
               editForm
             ) : (
-              <div className="rounded-3xl bg-[#2f2f2f] px-5 py-3 text-sm leading-relaxed text-[#ececec] whitespace-pre-wrap break-words">
+              <div className="llame-surface px-5 py-3 text-base leading-relaxed text-[#ececec] whitespace-pre-wrap break-words">
                 {showTokenization ? (
                   <TokenizedText text={message.content} tokens={tokenizedTokens} />
                 ) : (
@@ -195,9 +196,7 @@ export function ChatMessage({
   return (
     <div className="flex gap-3 animate-fade-in">
       {/* Avatar */}
-      <div className="mt-1 flex-shrink-0 flex h-7 w-7 items-center justify-center rounded-full bg-[#10a37f]">
-        <Sparkles size={14} className="text-white" />
-      </div>
+      <LlameIcon className="size-8 shrink-0 sm:size-9" />
 
       <div className="min-w-0 flex-1">
         {/* Thinking block */}
@@ -214,7 +213,7 @@ export function ChatMessage({
         {isEditing ? (
           editForm
         ) : showTokenization ? (
-          <div className="text-sm leading-relaxed text-[#ececec]">
+          <div className="text-base leading-relaxed text-[#ececec]">
             <TokenizedText text={message.content} tokens={tokenizedTokens} />
           </div>
         ) : (
@@ -254,7 +253,7 @@ function MessageActions({
           <button
             type="button"
             onClick={onRegenerate}
-            className="rounded-lg p-2 text-[#8e8e8e] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
+            className="rounded-xl p-2 text-[var(--secondary)] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
             aria-label="Regenerate answer"
           >
             <RefreshCw size={MESSAGE_ACTION_ICON_SIZE} />
@@ -266,7 +265,7 @@ function MessageActions({
           <button
             type="button"
             onClick={onEdit}
-            className="rounded-lg p-2 text-[#8e8e8e] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
+            className="rounded-xl p-2 text-[var(--secondary)] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
             aria-label="Edit message"
           >
             <Pencil size={MESSAGE_ACTION_ICON_SIZE} />
@@ -278,7 +277,7 @@ function MessageActions({
           <button
             type="button"
             onClick={onDelete}
-            className="rounded-lg p-2 text-[#8e8e8e] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
+            className="rounded-xl p-2 text-[var(--secondary)] transition-colors hover:bg-[#2f2f2f] hover:text-[#ececec]"
             aria-label="Delete message"
           >
             <Trash2 size={MESSAGE_ACTION_ICON_SIZE} />
@@ -323,7 +322,7 @@ function MessageEditForm({
           }
         }}
         rows={1}
-        className="w-full resize-none rounded-2xl border border-white/[0.08] bg-[#2f2f2f] px-4 py-3 text-sm leading-6 text-[#ececec] outline-none transition-colors placeholder:text-[#8e8e8e] focus:border-[#10a37f]/50"
+        className="w-full resize-none rounded-2xl border border-white/15 bg-[var(--surface)] px-4 py-3 text-base leading-6 text-[#ececec] outline-none transition-colors placeholder:text-[var(--secondary)] focus:border-[var(--mint)]"
         aria-label="Edit message content"
       />
       <div className={`mt-2 flex items-center gap-2 ${align === "right" ? "justify-end" : ""}`}>
@@ -332,7 +331,7 @@ function MessageEditForm({
             type="button"
             onClick={onSave}
             disabled={!canSave}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#212121] transition-colors hover:bg-gray-200 disabled:bg-[#424242] disabled:text-[#8e8e8e]"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--mint)] text-[#132019] transition-colors hover:bg-emerald-200 disabled:bg-[#424242] disabled:text-[var(--secondary)]"
             aria-label="Save edited message"
           >
             <Check size={16} />
@@ -342,7 +341,7 @@ function MessageEditForm({
           <button
             type="button"
             onClick={onCancel}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#424242] text-[#ececec] transition-colors hover:bg-[#4a4a4a]"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[#424242] text-[#ececec] transition-colors hover:bg-[#4a4a4a]"
             aria-label="Cancel editing message"
           >
             <X size={16} />
@@ -376,8 +375,8 @@ function RawChatMessage({
 
   return (
     <div>
-      <div className="rounded-2xl border border-white/[0.08] bg-[#171717] p-4">
-        <div className="mb-3 text-[10px] font-medium uppercase tracking-[0.22em] text-[#6f6f6f]">
+      <div className="llame-surface p-4">
+        <div className="mb-3 text-sm font-semibold text-[var(--mint)]">
           {isUser ? "User" : "Assistant"}
         </div>
 
@@ -390,7 +389,7 @@ function RawChatMessage({
             />
             {message.images && message.images.length > 0 && (
               <details className="mt-3 rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
-                <summary className="cursor-pointer text-[11px] font-medium uppercase tracking-[0.18em] text-[#8e8e8e]">
+                <summary className="cursor-pointer text-xs font-medium text-[var(--secondary)]">
                   image payloads ({message.images.length})
                 </summary>
                 <div className="mt-3 space-y-3">
@@ -504,7 +503,7 @@ function RawSection({
 }) {
   return (
     <div>
-      <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-[#6f6f6f]">
+      <div className="mb-2 text-xs font-medium text-[var(--secondary)]">
         {label}
       </div>
       <pre
@@ -528,13 +527,13 @@ function ImageLightboxInline({ src, onClose }: { src: string; onClose: () => voi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#212121]/90 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Image preview"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <button onClick={onClose} aria-label="Close image preview" title="Close image preview" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-[#2f2f2f] text-white transition-colors hover:bg-[#3f3f3f]">
+      <button onClick={onClose} aria-label="Close image preview" title="Close image preview" className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-white transition-colors hover:bg-[#3f3f3f]">
         <X size={20} />
       </button>
       {/* eslint-disable-next-line @next/next/no-img-element */}

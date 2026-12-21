@@ -4,7 +4,7 @@ import { getModelDisplayName } from "@/lib/constants";
 import createGeneratedMetadata from "../../web-seo-metadata";
 
 export const siteName = "llame";
-export const siteBackgroundColor = "#212121";
+export const siteBackgroundColor = "#171719";
 export const siteThemeColor = "#10a37f";
 export const socialHandle = "@tiagosilva";
 export const siteLocale = "en_US";

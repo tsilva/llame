@@ -40,10 +40,10 @@ export function TokenizedTextarea({
   };
 
   return (
-    <div className="relative min-w-0 flex-1 self-center">
+    <div className="relative min-w-0 flex-1 self-center text-base 2xl:text-xl">
       {showOverlay && (
         <div
-          className="pointer-events-none absolute inset-0 max-h-[min(200px,24dvh)] overflow-hidden py-1 text-sm leading-6 text-[#ececec]"
+          className="pointer-events-none absolute inset-0 max-h-[min(200px,24dvh)] overflow-hidden py-1 leading-6 text-[#ececec]"
           aria-hidden="true"
         >
           <TokenizedText text={value} tokens={tokens} />
@@ -59,7 +59,7 @@ export function TokenizedTextarea({
         onScroll={handleScroll}
         placeholder={placeholder}
         rows={1}
-        className={`max-h-[min(200px,24dvh)] w-full resize-none bg-transparent py-1 text-left text-sm leading-6 outline-none placeholder-[#8e8e8e] ${
+        className={`max-h-[min(200px,24dvh)] block w-full resize-none bg-transparent py-1 text-left leading-6 outline-none placeholder-[#b4b4b8] ${
           showOverlay ? "text-transparent caret-[#ececec]" : "text-[#ececec]"
         }`}
       />

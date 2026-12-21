@@ -34,14 +34,14 @@ export function ModelStorage({ chatBytes, disabled, onRemove }: {
 
   return (
     <div className="space-y-3 text-sm text-[#ddd]">
-      <div className="flex justify-between"><span>Chats and images</span><span>{formatSize(chatBytes)}</span></div>
+      <div className="flex flex-wrap justify-between gap-1"><span>Chats and images</span><span>{formatSize(chatBytes)}</span></div>
       <p>Downloaded models</p>
       <p className="text-xs text-[#bbb]">Removing files keeps your chats. You’ll need to download the model again to use it.</p>
       {error && <p role="alert">{error}</p>}
       {!error && !models && <p role="status">Checking files…</p>}
-      {models?.length === 0 && <p className="text-xs">No models saved on this device.</p>}
+      {models?.length === 0 && <p className="rounded-xl bg-[var(--inset)] p-3 text-sm text-[var(--secondary)]">No models saved on this device.</p>}
       {models?.map(model => (
-        <div key={model.urls[0]} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#212121] p-3">
+        <div key={model.urls[0]} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--inset)] p-3">
           <div className="min-w-0 flex-1 wrap-anywhere">
             <p>{getModelDisplayName(model.id)}</p>
             <p className="text-xs text-[#bbb]">{model.id} · {model.revision?.slice(0, 8)}</p>

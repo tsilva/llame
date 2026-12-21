@@ -33,7 +33,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { Tooltip } from "@/components/Tooltip";
 import { DownloadDialog } from "./DownloadDialog";
 import { downloadEstimate, isCached } from "@/lib/modelCache";
-import { Ellipsis, PanelLeft, Github, X, Code2, ScanText } from "lucide-react";
+import { Ellipsis, PanelLeft, Github, X, Code2, ScanText, TriangleAlert } from "lucide-react";
 
 const SettingsModal = dynamic(
   () => import("@/components/SettingsModal").then((mod) => mod.SettingsModal),
@@ -969,7 +969,7 @@ export default function HomeApp({
   const visibleWorkerError = worker.error && currentWorkerErrorKey !== dismissedWorkerErrorKey ? worker.error : null;
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-[#212121]">
+    <div className="flex h-dvh overflow-hidden bg-[var(--background)] [--sidebar-width:clamp(16.25rem,19.5vw,20.5rem)]">
       <Sidebar
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
@@ -993,7 +993,7 @@ export default function HomeApp({
 
       <div role="status" className="fixed inset-x-3 top-16 z-[60] mx-auto flex max-w-sm flex-col gap-2 pointer-events-none">
         {storage.recentlyDeleted?.map(item => (
-          <div key={item.id} className="pointer-events-auto flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#333] px-4 py-2 text-sm text-white shadow-xl">
+          <div key={item.id} className="pointer-events-auto flex items-center justify-between gap-3 llame-surface px-4 py-2 text-sm text-white">
             <span className="truncate">Deleted “{item.title}”</span>
             <button className="p-2 font-semibold text-[#62d7b4]" onClick={() => void storage.undoDelete(item.id, !isLoading && !isGenerating && !isProcessing)}>Undo</button>
           </div>
@@ -1001,7 +1001,7 @@ export default function HomeApp({
       </div>
 
       <main className="relative flex flex-1 flex-col overflow-hidden">
-        <div className="flex items-center gap-2 px-3 py-2">
+        <div className="flex items-center gap-2 px-3 py-2 xl:px-5 xl:py-3">
           {!sidebarOpen && (
             <Tooltip label="Open sidebar" side="bottom" align="start">
               <button
@@ -1017,7 +1017,6 @@ export default function HomeApp({
           <ModelSelector
             loadedModel={loadedActiveModel ? worker.loadedModel : null}
             loadedPrecision={loadedActiveModel ? worker.loadedPrecision : null}
-            device={device}
             webgpuSupported={webgpuSupported}
             isLoading={isLoading}
             model={activeModel}
@@ -1039,7 +1038,7 @@ export default function HomeApp({
             <summary aria-label="More options" className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-xl text-[#ddd] hover:bg-white/10">
               <Ellipsis size={22} />
             </summary>
-            <div className="absolute right-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-xl border border-white/10 bg-[#303030] p-2 text-sm text-[#eee] shadow-xl">
+            <div className="absolute right-0 top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)] llame-surface space-y-1 p-2 text-sm text-[#eee]">
               <p className="border-b border-white/10 px-3 py-2 text-xs text-[#bbb]">
                 {activeInteractionMode === "completion" ? "Completion" : "Chat"} · {webgpuSupported === false ? "WebGPU unavailable" : "WebGPU"}
                 {loadedActiveModel && worker.loadedPrecision && ` · ${worker.loadedPrecision}`}
@@ -1058,7 +1057,7 @@ export default function HomeApp({
               </a>
             </div>
           </details>
-          <div className="ml-auto hidden shrink-0 items-center gap-2 lg:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-3 lg:flex 2xl:gap-5">
             {isGenerating && worker.tps > 0 && (
               <span className="text-xs font-mono text-[#8e8e8e]" aria-live="polite">
                 {worker.tps.toFixed(1)} t/s
@@ -1077,12 +1076,12 @@ export default function HomeApp({
                 disabled={!isModelLoaded}
                 className={`rounded-full p-2 transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   showTokenization
-                    ? "bg-[#2f2f2f] text-[#10a37f]"
-                    : "text-[#6f6f6f] hover:bg-[#2f2f2f] hover:text-[#9a9a9a]"
+                    ? "bg-[#2f2f2f] text-[var(--mint)]"
+                    : "text-[#eee] hover:bg-[#2f2f2f]"
                 }`}
                 aria-label={showTokenization ? "Disable tokenization view" : "Enable tokenization view"}
               >
-                <ScanText size={18} />
+                <ScanText size={24} strokeWidth={1.7} />
               </button>
             </Tooltip>
             <Tooltip
@@ -1094,11 +1093,11 @@ export default function HomeApp({
                 className={`rounded-full p-2 transition-colors ${
                   showRawConversation
                     ? "bg-[#2f2f2f] text-[#b4b4b4]"
-                    : "text-[#6f6f6f] hover:bg-[#2f2f2f] hover:text-[#9a9a9a]"
+                    : "text-[#eee] hover:bg-[#2f2f2f]"
                 }`}
                 aria-label={showRawConversation ? "Show formatted conversation" : "Show raw conversation"}
               >
-                <Code2 size={18} />
+                <Code2 size={24} strokeWidth={1.7} />
               </button>
             </Tooltip>
             <Tooltip label="GitHub repository" side="bottom" align="end">
@@ -1106,10 +1105,10 @@ export default function HomeApp({
                 href="https://github.com/tsilva/llame"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-full p-2 text-[#b4b4b4] transition-colors hover:bg-[#2f2f2f]"
+                className="rounded-full p-2 text-[#eee] transition-colors hover:bg-[#2f2f2f]"
                 aria-label="GitHub repository"
               >
-                <Github size={20} />
+                <Github size={24} strokeWidth={1.7} />
               </a>
             </Tooltip>
           </div>
@@ -1117,11 +1116,11 @@ export default function HomeApp({
 
         {storage.storageError && (
           <div
-            className="mx-3 mb-2 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3"
+            className="mx-3 mb-2 flex items-start gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3"
             role="alert"
             aria-live="assertive"
           >
-            <span className="mt-0.5 text-red-400">&#x26A0;</span>
+            <TriangleAlert size={18} className="mt-0.5 shrink-0 text-red-300" aria-hidden="true" />
             <div className="flex-1 space-y-2">
               <p className="text-sm text-red-200">
                 {storage.storageError.code === "QUOTA_EXCEEDED"
@@ -1152,11 +1151,11 @@ export default function HomeApp({
 
         {webgpuSupported === false && (
           <div
-            className="mx-3 mb-2 flex items-start gap-3 rounded-xl border border-amber-400/20 bg-amber-400/10 px-4 py-3"
+            className="mx-3 mb-2 flex items-start gap-3 rounded-2xl border border-amber-400/20 bg-amber-400/10 px-4 py-3"
             role="alert"
             aria-live="polite"
           >
-            <span className="mt-0.5 text-amber-300">&#x26A0;</span>
+            <TriangleAlert size={18} className="mt-0.5 shrink-0 text-amber-300" aria-hidden="true" />
             <p className="text-sm text-amber-100">
               WebGPU is unavailable in this browser. Local inference requires a WebGPU-capable browser.
             </p>
@@ -1165,11 +1164,11 @@ export default function HomeApp({
 
         {visibleWorkerError && (
           <div
-            className="mx-3 mb-2 flex items-start gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3"
+            className="mx-3 mb-2 flex items-start gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3"
             role="alert"
             aria-live="assertive"
           >
-            <span className="mt-0.5 text-red-400">&#x26A0;</span>
+            <TriangleAlert size={18} className="mt-0.5 shrink-0 text-red-300" aria-hidden="true" />
             <div className="flex-1 space-y-2">
               <p className="text-sm text-red-200">{visibleWorkerError.message}</p>
               <div className="flex flex-wrap gap-2">

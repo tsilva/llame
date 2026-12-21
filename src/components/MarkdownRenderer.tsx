@@ -70,15 +70,15 @@ const PreBlock: React.FC<{
   };
 
   return (
-    <div className="relative group my-4 rounded-lg overflow-hidden bg-[#1a1a1a] border border-white/[0.08]">
-      <div className="flex items-center justify-between px-3 py-2 bg-[#252525] border-b border-white/[0.08]">
-        <span className="text-xs text-[#8e8e8e] font-mono">
+    <div className="relative group my-4 llame-surface overflow-hidden">
+      <div className="flex items-center justify-between px-3 py-2.5 border-b border-white/[0.08]">
+        <span className="text-xs text-[var(--secondary)] font-mono">
           {language}
         </span>
         <Tooltip label={copied ? "Copied code" : "Copy code"}>
           <button
             onClick={handleCopy}
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-[#8e8e8e] hover:text-white hover:bg-white/10 transition-colors"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-[var(--secondary)] hover:text-white hover:bg-white/10 transition-colors"
             aria-label={copied ? "Copied code" : "Copy code"}
           >
             {copied ? (

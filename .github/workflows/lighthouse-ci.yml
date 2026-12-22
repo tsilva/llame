@@ -19,7 +19,7 @@ concurrency:
 # This separate schedule scores the last promoted release.
 jobs:
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@c73183789a39ae9cb2543ae5c3059c8cbe64121a
     with:
       url: "https://llame.tsilva.eu/"
       shared-browser: true

@@ -52,3 +52,11 @@ Manual and secret-change dispatches still require successful CI and bypass this 
 Keep the public asset origin in the HTML response’s preconnect `Link` header.
 Cloudflare can send it in an HTTP 103 response while the page loads. A cached
 response may arrive first.
+
+## Brand artwork
+
+Keep the original brand PNGs in `image-assets/sources/` and their SHA-256 hashes in
+`image-assets/provenance.json`. Verify those hashes before regenerating exports.
+Keep only the browser exports and supporting metadata in `public/brand/`.
+After deployment, check that Vercel Resources lists the generated icons and
+social image and contains no PNGs under `/brand/sources/`.

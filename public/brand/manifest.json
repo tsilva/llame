@@ -6,9 +6,9 @@
     "web-seo"
   ],
   "sources": [
-    "public/brand/sources/logo-source.png",
-    "public/brand/sources/icon-source.png",
-    "public/brand/sources/social-source.png"
+    "image-assets/sources/logo-source.png",
+    "image-assets/sources/icon-source.png",
+    "image-assets/sources/social-source.png"
   ],
   "metadata": {
     "title": "Private AI chats in your browser | llame",

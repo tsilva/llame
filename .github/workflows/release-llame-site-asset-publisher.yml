@@ -21,8 +21,8 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/worker-release.yml@6f1fa0de14d6bc3413ae9f304e8145b229905118
+    uses: tsilva/.github/.github/workflows/worker-release.yml@62102f5699fead6a5de5fdc54a85bcbd3c504d18
     with:
       worker: llame-site-asset-publisher
-      revision: 6f1fa0de14d6bc3413ae9f304e8145b229905118
+      revision: 62102f5699fead6a5de5fdc54a85bcbd3c504d18
       promote: ${{ inputs.promote }}

@@ -1,19 +1,41 @@
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -26,17 +26,13 @@
+       }
+     },
+     ".": {
+-      "module-sync": {
+-        "types": "./dist/esm/index.d.ts",
+-        "default": "./dist/esm/index.min.js"
+-      },
+       "import": {
+         "types": "./dist/esm/index.d.ts",
+-        "default": "./dist/esm/index.min.js"
++        "default": "./dist/esm/index.js"
+       },
+       "require": {
+         "types": "./dist/commonjs/index.d.ts",
+-        "default": "./dist/commonjs/index.min.js"
++        "default": "./dist/commonjs/index.js"
+       }
+     }
+   },
 diff --git a/dist/commonjs/index.js b/dist/commonjs/index.js
-index 8e1a2b9..229b3b6 100644
 --- a/dist/commonjs/index.js
 +++ b/dist/commonjs/index.js
-@@ -1879,4 +1879,5 @@ Object.defineProperty(exports, "unescape", { enumerable: true, get: function ()
+@@ -1988,4 +1988,6 @@
  exports.minimatch.Minimatch = Minimatch;
  exports.minimatch.escape = escape_js_1.escape;
  exports.minimatch.unescape = unescape_js_1.unescape;
-+module.exports = Object.assign(exports.minimatch, module.exports);
++// Preserve callable require() and all current named exports.
++module.exports = Object.assign(exports.minimatch, exports);
  //# sourceMappingURL=index.js.map
 \ No newline at end of file
 diff --git a/dist/esm/index.js b/dist/esm/index.js
-index f764d44..5d1c83d 100644
 --- a/dist/esm/index.js
 +++ b/dist/esm/index.js
-@@ -1868,4 +1868,5 @@ export { unescape } from './unescape.js';
+@@ -1977,4 +1977,5 @@
  minimatch.Minimatch = Minimatch;
  minimatch.escape = escape;
  minimatch.unescape = unescape;
@@ -21,10 +43,9 @@ index f764d44..5d1c83d 100644
  //# sourceMappingURL=index.js.map
 \ No newline at end of file
 diff --git a/dist/commonjs/index.d.ts b/dist/commonjs/index.d.ts
-index 4a48567..dc1564d 100644
 --- a/dist/commonjs/index.d.ts
 +++ b/dist/commonjs/index.d.ts
-@@ -185,4 +185,5 @@ export declare class Minimatch {
+@@ -204,4 +204,5 @@
  export { escape } from './escape.js';
  export { unescape } from './unescape.js';
  export type { Form };
@@ -32,10 +53,9 @@ index 4a48567..dc1564d 100644
  //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file
 diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
-index 4a48567..dc1564d 100644
 --- a/dist/esm/index.d.ts
 +++ b/dist/esm/index.d.ts
-@@ -185,4 +185,5 @@ export declare class Minimatch {
+@@ -204,4 +204,5 @@
  export { escape } from './escape.js';
  export { unescape } from './unescape.js';
  export type { Form };

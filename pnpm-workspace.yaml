@@ -11,5 +11,5 @@ packageExtensions:
 
 # Preserve the existing ESLint APIs while using the fixed matcher.
 patchedDependencies:
-  minimatch@11.0.10: patches/minimatch@11.0.10.patch
+  minimatch@11.0.26: patches/minimatch@11.0.26.patch
   eslint-plugin-import@2.32.0: patches/eslint-plugin-import@2.32.0.patch

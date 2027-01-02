@@ -7,7 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import test from 'node:test';
 
 export function registerGlobCancellationTests(glob) {
-  for (const mode of ['promise', 'stream']) {
+  for (const mode of ['promise', 'iterator']) {
     for (const budget of ['abort', 'timeout']) {
       test(`glob ${mode} stops directory work after ${budget}`, async () => {
         const root = await mkdtemp(path.join(tmpdir(), 'dependency-glob-cancel-'));
@@ -40,7 +40,7 @@ export function registerGlobCancellationTests(glob) {
           let rejection;
           try {
             if (mode === 'promise') await glob.glob('**/*', {cwd: root, fs: instrumented, signal});
-            else for await (const value of glob.globStream('**/*', {cwd: root, fs: instrumented, signal})) void value;
+            else for await (const value of glob.globIterate('**/*', {cwd: root, fs: instrumented, signal})) void value;
           } catch (error) {rejection = error;}
           assert.ok(rejection, 'cancellation must reject the operation');
           assert.equal(signal.aborted, true);
@@ -53,7 +53,7 @@ export function registerGlobCancellationTests(glob) {
       });
     }
   }
-  test('glob normal promise and stream traversal still returns requested files', async () => {
+  test('glob normal promise and iterator traversal still returns requested files', async () => {
     const root = await mkdtemp(path.join(tmpdir(), 'dependency-glob-normal-'));
     try {
       await mkdir(path.join(root, 'src'), {recursive: true});
@@ -61,7 +61,7 @@ export function registerGlobCancellationTests(glob) {
       await writeFile(path.join(root, 'src/a.map'), '{}\n');
       assert.deepEqual(await glob.glob('**/*.js', {cwd: root, nodir: true}), ['src/a.js']);
       const streamed = [];
-      for await (const value of glob.globStream('**/*.js', {cwd: root, nodir: true})) streamed.push(value);
+      for await (const value of glob.globIterate('**/*.js', {cwd: root, nodir: true})) streamed.push(value);
       assert.deepEqual(streamed, ['src/a.js']);
     } finally {await rm(root, {recursive: true, force: true});}
   });
